@@ -114,6 +114,15 @@ test('an incomplete growth remeasurement cannot clear a failure', () => {
   assert.equal(v.failures.find(f => f.check === 'growth').remeasure.err, 'head128: timeout')
 })
 
+test('a partial retry without an error still cannot clear the initial growth failure', () => {
+  const p = runFile('growth-partial', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 80 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': { rounds: 7, ns: { head32: [10e6], head128: [40e6] } } }
+  const v = verdict(run)
+  assert.equal(v.pass, false)
+  assert.equal(v.failures.find(f => f.check === 'growth').remeasure.complete, false)
+})
+
 test('the issue dry run names the title and the engine commit range', () => {
   const r = compare('issue', { ...ok, 'lint|prose-32k.crv|rs-head': 20, 'lint|prose-32k.crv|rs-base': 10 })
   const prev = path.join(dir, 'prev.json')

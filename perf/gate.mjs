@@ -76,9 +76,11 @@ export function verdict(run) {
       const rs = sample('head32'), rl = sample('head128'), rbs = sample('base32'), rbl = sample('base128')
       const rx = rs !== undefined && rl !== undefined ? Math.log(rl / rs) / Math.log(4) : undefined
       const rbx = rbs !== undefined && rbl !== undefined ? Math.log(rbl / rbs) / Math.log(4) : undefined
-      const remeasure = retry && { rounds: retry.rounds, head32: rs, head128: rl, exp: rx, baseExp: rbx, err: retry.err }
+      const complete = retry && ['head32', 'head128', ...(bx === undefined ? [] : ['base32', 'base128'])]
+        .every(key => retry.ns?.[key]?.length >= retry.rounds)
+      const remeasure = retry && { rounds: retry.rounds, head32: rs, head128: rl, exp: rx, baseExp: rbx, err: retry.err, complete }
       growth.push({ engine: e, op, shape: f.replace('-32k.crv', ''), head32: s, head128: l, exp: x, baseExp: bx, remeasure })
-      if (initialFails && (!remeasure || remeasure.err || rx === undefined || rx > EXP && !(rbx >= rx)))
+      if (initialFails && (!complete || remeasure.err || rx > EXP && !(rbx >= rx)))
         failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), head: l, base: s, value: x, baseExp: bx, remeasure })
     }
   }

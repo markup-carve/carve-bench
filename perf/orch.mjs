@@ -101,8 +101,11 @@ for (const f of failingGrowth) {
   const retry = (res.growthRemeasure ??= {})[key] = { rounds: retryRounds, ns: { head32: [], head128: [], base32: [], base128: [] } }
   const calls = [
     [`${f.engine}-head`, small, 'head32'], [`${f.engine}-head`, large, 'head128'],
-    [`${f.engine}-base`, small, 'base32'], [`${f.engine}-base`, large, 'base128'],
   ]
+  // The 0.1 baseline has no fix, ext or include operation. Only retry a baseline
+  // when both sizes contributed to the initial growth comparison.
+  if (res.cells[`${f.op}|${small.src}|${f.engine}-base`]?.ns.length && res.cells[`${f.op}|${large.src}|${f.engine}-base`]?.ns.length)
+    calls.push([`${f.engine}-base`, small, 'base32'], [`${f.engine}-base`, large, 'base128'])
   for (let r = 0; r < retryRounds; r++) {
     for (let i = 0; i < calls.length; i++) {
       const [engine, c, slot] = calls[(i + r) % calls.length]

@@ -24,7 +24,7 @@ if (remeasured.length) {
   L.push(`Re-measured ${remeasured.length} initially failing growth ${remeasured.length === 1 ? 'pair' : 'pairs'}; both measurements must fail the growth limit.`, '')
   L.push('| engine | op | shape | first exponent | second exponent | first base | second base | second rounds |', '|---|---|---|---:|---:|---:|---:|---:|')
   for (const g of remeasured) {
-    const second = g.remeasure.err ? `error: ${g.remeasure.err.replace(/\|/g, '\\|')}` : g.remeasure.exp?.toFixed(2) ?? 'incomplete'
+    const second = g.remeasure.err ? `error: ${g.remeasure.err.replace(/\|/g, '\\|')}` : !g.remeasure.complete ? 'incomplete' : g.remeasure.exp.toFixed(2)
     L.push(`| ${g.engine} | ${g.op} | ${g.shape} | ${g.exp.toFixed(2)} | ${second} | ${g.baseExp?.toFixed(2) ?? '-'} | ${g.remeasure.baseExp?.toFixed(2) ?? '-'} | ${g.remeasure.rounds} |`)
   }
   L.push('')
