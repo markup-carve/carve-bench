@@ -65,6 +65,38 @@ test('superlinear growth from 32 to 128 KB fails', () => {
   assert.equal(r.verdict.failures[0].value.toFixed(2), '1.50')
 })
 
+test('one unusually fast 32 KB call cannot create a growth failure', () => {
+  const p = runFile('fast-small-call', { ...ok, 'fix|lists-32k.crv|php-head': 25, 'fix|lists-128k.crv|php-head': 100 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.cells['fix|lists-32k.crv|php-head'].ns[0] = 10e6
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': {
+    rounds: 7, ns: { head32: [10e6, ...Array(6).fill(25e6)], head128: Array(7).fill(100e6) },
+  } }
+  const v = verdict(run)
+  assert.equal(v.pass, true)
+  assert.equal(v.growth.find(g => g.engine === 'php').exp.toFixed(2), '1.00')
+})
+
+test('one slow 128 KB call cannot create a growth failure', () => {
+  const p = runFile('slow-large-call', { ...ok, 'fix|lists-32k.crv|php-head': 25, 'fix|lists-128k.crv|php-head': 100 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.cells['fix|lists-128k.crv|php-head'].ns[2] = 200e6
+  const v = verdict(run)
+  assert.equal(v.pass, true)
+  assert.equal(v.growth.find(g => g.engine === 'php').fastExp.toFixed(2), '1.00')
+})
+
+test('a genuine exponent of 1.3 still fails after seven rounds', () => {
+  const p = runFile('true-growth', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 10 * 4 ** 1.3 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': {
+    rounds: 7, ns: { head32: Array(7).fill(10e6), head128: Array(7).fill(10e6 * 4 ** 1.3) },
+  } }
+  const v = verdict(run)
+  assert.equal(v.pass, false)
+  assert.equal(v.failures.find(f => f.check === 'growth').remeasure.exp.toFixed(2), '1.30')
+})
+
 test('a head crash, panic or timeout fails; a refusal is only reported', () => {
   const r = compare('err', { ...ok, 'fmt|real-conformance.crv|php-head': 'ImportInputError: nesting', 'fmt|real-conformance.crv|php-base': 2, 'import|prose-32k.crv|js-head': 'timeout', 'import|prose-32k.crv|js-base': 3, 'render|prose-32k.crv|rs-head': 'panic' })
   assert.equal(r.status, 1)
