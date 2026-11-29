@@ -17,11 +17,11 @@ const L = []
 L.push(`# Perf gate: ${pass ? 'PASS' : 'FAIL'} on ${ref}`, '')
 L.push(`Head: ${heads}. Baseline ${S.baseline.label}: carve-js ${S.baseline.js}, carve-php ${S.baseline.php}, carve-rs ${S.baseline.rs}.`, '')
 L.push(`Run ${run.started} to ${run.ended || '(unfinished)'}, ${run.rounds} rounds, ${run.host.cpus} CPUs (${run.host.model}), load at round ends ${run.load.map(l => l[0].toFixed(1)).join(', ')}.`, '')
-L.push(`Limits: head/base median at most ${RATIO}x; 32 to 128 KB growth exponent (fastest samples) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. 2 KB cells under ${MIN} ms do not gate.`, '')
+L.push(`Limits: head/base median at most ${RATIO}x; 32 to 128 KB growth exponent (both trimmed and fastest-call estimates) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. 2 KB cells under ${MIN} ms do not gate.`, '')
 L.push(pass ? `${compared} head/base cells and ${growth.length} growth pairs within limits.` : `${failures.length} failures (${compared} head/base cells, ${growth.length} growth pairs checked).`, '')
 const remeasured = growth.filter(g => g.remeasure)
 if (remeasured.length) {
-  L.push(`Re-measured ${remeasured.length} initially failing growth ${remeasured.length === 1 ? 'pair' : 'pairs'}; both measurements must fail the growth limit.`, '')
+  L.push(`Re-measured ${remeasured.length} initially failing growth ${remeasured.length === 1 ? 'pair' : 'pairs'}; both estimates in both measurements must fail the growth limit.`, '')
   L.push('| engine | op | shape | first exponent | second exponent | first base | second base | second rounds |', '|---|---|---|---:|---:|---:|---:|---:|')
   for (const g of remeasured) {
     const second = g.remeasure.err ? `error: ${g.remeasure.err.replace(/\|/g, '\\|')}` : !g.remeasure.complete ? 'incomplete' : g.remeasure.exp.toFixed(2)
@@ -33,7 +33,7 @@ if (!pass) {
   L.push('| check | engine | op | document | head ms | base ms | value |', '|---|---|---|---|---:|---:|---:|')
   for (const x of failures) {
     if (x.check === 'error') L.push(`| error | ${x.engine} | ${x.op} | ${x.doc} | - | - | ${x.detail.replace(/\|/g, '\\|').slice(0, 120)} |`)
-    else if (x.check === 'growth') L.push(`| growth | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} (128k) | ${fmt(x.base)} (32k) | exp ${x.value.toFixed(2)}${x.baseExp === undefined ? '' : `, base ${x.baseExp.toFixed(2)}`} |`)
+    else if (x.check === 'growth') L.push(`| growth | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} (128k) | ${fmt(x.base)} (32k) | trimmed exp ${x.value.toFixed(2)}, fastest exp ${x.fastExp.toFixed(2)}${x.baseExp === undefined ? '' : `, base ${x.baseExp.toFixed(2)}/${x.fastBaseExp.toFixed(2)}`} |`)
     else L.push(`| ratio | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} | ${fmt(x.base)} | ${x.value.toFixed(2)}x |`)
   }
   L.push('')
@@ -47,12 +47,12 @@ for (const r of rows) {
   L.push(`| ${r.op} | ${doc(r.file)} | ${ENG.flatMap(c).join(' | ')} |`)
 }
 L.push('', '</details>', '')
-L.push('<details><summary>Growth 32 to 128 KB (exponent of the fastest samples, head and base)</summary>', '')
-L.push('| op | shape | js | js base | php | php base | rs | rs base |', '|---|---|---:|---:|---:|---:|---:|---:|')
+L.push('<details><summary>Growth 32 to 128 KB (trimmed exponent, head and base; fastest-call estimate also guards the verdict)</summary>', '')
+L.push('| op | shape | js trimmed | js fastest | js base trimmed | js base fastest | php trimmed | php fastest | php base trimmed | php base fastest | rs trimmed | rs fastest | rs base trimmed | rs base fastest |', '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
 const gk = [...new Set(growth.map(g => `${g.op}|${g.shape}`))]
 for (const k of gk) {
   const [op, shape] = k.split('|')
-  const g = e => { const x = growth.find(y => y.op === op && y.shape === shape && y.engine === e); return [x ? x.exp.toFixed(2) : '-', x?.baseExp === undefined ? '-' : x.baseExp.toFixed(2)] }
+  const g = e => { const x = growth.find(y => y.op === op && y.shape === shape && y.engine === e); return [x?.exp?.toFixed(2) ?? '-', x?.fastExp?.toFixed(2) ?? '-', x?.baseExp?.toFixed(2) ?? '-', x?.fastBaseExp?.toFixed(2) ?? '-'] }
   L.push(`| ${op} | ${shape} | ${ENG.flatMap(g).join(' | ')} |`)
 }
 L.push('', '</details>', '')

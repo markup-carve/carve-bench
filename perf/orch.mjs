@@ -89,7 +89,7 @@ for (let r = 0; r < rounds; r++) {
   fs.writeFileSync(out, JSON.stringify(res))
   console.error(`round ${r + 1}/${rounds} done ${new Date().toISOString()} load ${os.loadavg().map(x => x.toFixed(1)).join(' ')}`)
 }
-// Growth uses the fastest call at each size. Confirm only initial growth failures with
+// Growth requires both trimmed and fastest-call exponents to fail. Confirm initial failures with
 // more interleaved rounds; keep these samples separate from median ratio measurements.
 const failingGrowth = verdict(res).failures.filter(f => f.check === 'growth')
 const retryRounds = Math.max(7, rounds)
