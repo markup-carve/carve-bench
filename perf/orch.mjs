@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
-import { cells as select } from './gate.mjs'
+import { cells as select, verdict } from './gate.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
 const opt = (name, d) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : d }
@@ -88,6 +88,35 @@ for (let r = 0; r < rounds; r++) {
   res.load.push(os.loadavg())
   fs.writeFileSync(out, JSON.stringify(res))
   console.error(`round ${r + 1}/${rounds} done ${new Date().toISOString()} load ${os.loadavg().map(x => x.toFixed(1)).join(' ')}`)
+}
+// Growth uses the fastest call at each size. Confirm only initial growth failures with
+// more interleaved rounds; keep these samples separate from median ratio measurements.
+const failingGrowth = verdict(res).failures.filter(f => f.check === 'growth')
+const retryRounds = Math.max(7, rounds)
+for (const f of failingGrowth) {
+  const small = cells.find(c => c.op === f.op && c.src === f.doc.replace('-{32,128}k', '-32k') + '.crv')
+  const large = cells.find(c => c.op === f.op && c.src === f.doc.replace('-{32,128}k', '-128k') + '.crv')
+  if (!small || !large) throw new Error(`missing growth pair for ${f.engine} ${f.op} ${f.doc}`)
+  const key = `${f.op}|${small.src}|${f.engine}`
+  const retry = (res.growthRemeasure ??= {})[key] = { rounds: retryRounds, ns: { head32: [], head128: [], base32: [], base128: [] } }
+  const calls = [
+    [`${f.engine}-head`, small, 'head32'], [`${f.engine}-head`, large, 'head128'],
+  ]
+  // The 0.1 baseline has no fix, ext or include operation. Only retry a baseline
+  // when both sizes contributed to the initial growth comparison.
+  if (res.cells[`${f.op}|${small.src}|${f.engine}-base`]?.ns.length && res.cells[`${f.op}|${large.src}|${f.engine}-base`]?.ns.length)
+    calls.push([`${f.engine}-base`, small, 'base32'], [`${f.engine}-base`, large, 'base128'])
+  for (let r = 0; r < retryRounds; r++) {
+    for (let i = 0; i < calls.length; i++) {
+      const [engine, c, slot] = calls[(i + r) % calls.length]
+      const a = await drivers[engine].ask({ op: c.op, file: c.file, reps: 1, warm: r === 0 ? 1 : 0 })
+      if (a.err || !a.ns?.length) { retry.err = `${slot}: ${a.err || 'no sample'}`; break }
+      retry.ns[slot].push(...a.ns)
+    }
+    fs.writeFileSync(out, JSON.stringify(res))
+    if (retry.err) break
+  }
+  console.error(`growth remeasure ${f.engine} ${f.op} ${f.doc}: ${retry.err || `${retryRounds} rounds`} ${new Date().toISOString()}`)
 }
 res.ended = new Date().toISOString()
 fs.writeFileSync(out, JSON.stringify(res))

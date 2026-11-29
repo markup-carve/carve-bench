@@ -77,6 +77,52 @@ test('growth the baseline shares does not gate', () => {
   assert.equal(r.status, 0)
 })
 
+test('an initially failing growth pair passes after a seven-round remeasurement', () => {
+  const p = runFile('growth-recovered', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 80 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': {
+    rounds: 7, ns: { head32: Array(7).fill(10e6), head128: Array(7).fill(45e6), base32: Array(7).fill(10e6), base128: Array(7).fill(40e6) },
+  } }
+  fs.writeFileSync(p, JSON.stringify(run))
+  const v = verdict(run)
+  assert.equal(v.pass, true)
+  assert.equal(v.growth.find(g => g.engine === 'php').remeasure.exp.toFixed(2), '1.08')
+  const r = spawnSync('node', [path.join(H, 'compare.mjs'), p, '--md', `${p}.md`], { encoding: 'utf8' })
+  assert.equal(r.status, 0)
+  assert.match(fs.readFileSync(`${p}.md`, 'utf8'), /\| php \| fix \| lists \| 1\.50 \| 1\.08 \| - \| 1\.00 \| 7 \|/)
+})
+
+test('confirmed growth still fails and a remeasurement does not alter ratio cells', () => {
+  const p = runFile('growth-confirmed', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 80,
+    'fix|lists-32k.crv|php-base': 10, 'fix|lists-128k.crv|php-base': 40 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': {
+    rounds: 7, ns: { head32: Array(7).fill(10e6), head128: Array(7).fill(80e6), base32: Array(7).fill(10e6), base128: Array(7).fill(40e6) },
+  } }
+  const beforeRatio = verdict({ ...run, growthRemeasure: undefined }).rows.map(r => r.php.ratio)
+  const after = verdict(run)
+  assert.deepEqual(after.rows.map(r => r.php.ratio), beforeRatio)
+  assert.ok(after.failures.some(f => f.check === 'growth' && f.remeasure.exp.toFixed(2) === '1.50'))
+})
+
+test('an incomplete growth remeasurement cannot clear a failure', () => {
+  const p = runFile('growth-retry-error', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 80 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': { rounds: 7, ns: { head32: [10e6], head128: [] }, err: 'head128: timeout' } }
+  const v = verdict(run)
+  assert.equal(v.pass, false)
+  assert.equal(v.failures.find(f => f.check === 'growth').remeasure.err, 'head128: timeout')
+})
+
+test('a partial retry without an error still cannot clear the initial growth failure', () => {
+  const p = runFile('growth-partial', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 80 })
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': { rounds: 7, ns: { head32: [10e6], head128: [40e6] } } }
+  const v = verdict(run)
+  assert.equal(v.pass, false)
+  assert.equal(v.failures.find(f => f.check === 'growth').remeasure.complete, false)
+})
+
 test('the issue dry run names the title and the engine commit range', () => {
   const r = compare('issue', { ...ok, 'lint|prose-32k.crv|rs-head': 20, 'lint|prose-32k.crv|rs-base': 10 })
   const prev = path.join(dir, 'prev.json')

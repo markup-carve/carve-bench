@@ -49,7 +49,8 @@ for (const r of v.rows) {
 for (const g of v.growth.filter(g => g.engine === engine)) {
   const d = `${g.shape}-{32,128}k`
   gated++
-  line(failed('growth', g.op, d) ? 'FAIL' : 'PASS', 'growth', g.op.padEnd(7), d.padEnd(22), `head ${f2(g.head32)} -> ${f2(g.head128)} ms`, `exp ${f2(g.exp)}`, `base exp ${f2(g.baseExp)}`, `(limit ${EXP})`)
+  const second = g.remeasure ? `, second exp ${g.remeasure.complete ? f2(g.remeasure.exp) : 'incomplete'}` : ''
+  line(failed('growth', g.op, d) ? 'FAIL' : 'PASS', 'growth', g.op.padEnd(7), d.padEnd(22), `head ${f2(g.head32)} -> ${f2(g.head128)} ms`, `exp ${f2(g.exp)}${second}`, `base exp ${f2(g.baseExp)}`, `(limit ${EXP})`)
 }
 const fails = v.failures.filter(x => x.engine === engine).length
 console.log(lines.join('\n'))
