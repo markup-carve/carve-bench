@@ -19,6 +19,16 @@ L.push(`Head: ${heads}. Baseline ${S.baseline.label}: carve-js ${S.baseline.js},
 L.push(`Run ${run.started} to ${run.ended || '(unfinished)'}, ${run.rounds} rounds, ${run.host.cpus} CPUs (${run.host.model}), load at round ends ${run.load.map(l => l[0].toFixed(1)).join(', ')}.`, '')
 L.push(`Limits: head/base median at most ${RATIO}x; 32 to 128 KB growth exponent (fastest samples) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. 2 KB cells under ${MIN} ms do not gate.`, '')
 L.push(pass ? `${compared} head/base cells and ${growth.length} growth pairs within limits.` : `${failures.length} failures (${compared} head/base cells, ${growth.length} growth pairs checked).`, '')
+const remeasured = growth.filter(g => g.remeasure)
+if (remeasured.length) {
+  L.push(`Re-measured ${remeasured.length} initially failing growth ${remeasured.length === 1 ? 'pair' : 'pairs'}; both measurements must fail the growth limit.`, '')
+  L.push('| engine | op | shape | first exponent | second exponent | first base | second base | second rounds |', '|---|---|---|---:|---:|---:|---:|---:|')
+  for (const g of remeasured) {
+    const second = g.remeasure.err ? `error: ${g.remeasure.err.replace(/\|/g, '\\|')}` : g.remeasure.exp?.toFixed(2) ?? 'incomplete'
+    L.push(`| ${g.engine} | ${g.op} | ${g.shape} | ${g.exp.toFixed(2)} | ${second} | ${g.baseExp?.toFixed(2) ?? '-'} | ${g.remeasure.baseExp?.toFixed(2) ?? '-'} | ${g.remeasure.rounds} |`)
+  }
+  L.push('')
+}
 if (!pass) {
   L.push('| check | engine | op | document | head ms | base ms | value |', '|---|---|---|---|---:|---:|---:|')
   for (const x of failures) {

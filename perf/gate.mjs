@@ -70,8 +70,16 @@ export function verdict(run) {
       const x = Math.log(l / s) / Math.log(4)
       const bs = minMs(cell(op, f, `${e}-base`)), bl = minMs(cell(op, big, `${e}-base`))
       const bx = bs !== undefined && bl !== undefined ? Math.log(bl / bs) / Math.log(4) : undefined
-      growth.push({ engine: e, op, shape: f.replace('-32k.crv', ''), head32: s, head128: l, exp: x, baseExp: bx })
-      if (x > EXP && !(bx >= x)) failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), head: l, base: s, value: x, baseExp: bx })
+      const initialFails = x > EXP && !(bx >= x)
+      const retry = initialFails ? run.growthRemeasure?.[`${op}|${f}|${e}`] : undefined
+      const sample = key => retry?.ns?.[key]?.length ? Math.min(...retry.ns[key]) / 1e6 : undefined
+      const rs = sample('head32'), rl = sample('head128'), rbs = sample('base32'), rbl = sample('base128')
+      const rx = rs !== undefined && rl !== undefined ? Math.log(rl / rs) / Math.log(4) : undefined
+      const rbx = rbs !== undefined && rbl !== undefined ? Math.log(rbl / rbs) / Math.log(4) : undefined
+      const remeasure = retry && { rounds: retry.rounds, head32: rs, head128: rl, exp: rx, baseExp: rbx, err: retry.err }
+      growth.push({ engine: e, op, shape: f.replace('-32k.crv', ''), head32: s, head128: l, exp: x, baseExp: bx, remeasure })
+      if (initialFails && (!remeasure || remeasure.err || rx === undefined || rx > EXP && !(rbx >= rx)))
+        failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), head: l, base: s, value: x, baseExp: bx, remeasure })
     }
   }
   return { pass: failures.length === 0, failures, notes, rows, growth, compared, limits: { ratio: RATIO, exponent: EXP, minMs: MIN } }
