@@ -24,7 +24,7 @@ test('a results report that disagrees with the lane files stops the build', () =
   const copy = mkdtempSync(join(tmpdir(), 'bench-site-'))
   cpSync(resolve(root, 'results'), join(copy, 'results'), { recursive: true })
   const report = join(copy, 'results/RESULTS.md')
-  writeFileSync(report, readFileSync(report, 'utf8').replace('| Carve 0.2 | 15.8 |', '| Carve 0.2 | 99.9 |'))
+  writeFileSync(report, readFileSync(report, 'utf8').replace(/\| Carve 0\.2 \| [\d.,]+ \|/, '| Carve 0.2 | 99999.9 |'))
   assert.throws(() => collect(copy), /RESULTS\.md is not what the lane files give/)
 })
 
