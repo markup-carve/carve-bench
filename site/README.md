@@ -19,5 +19,5 @@ Checks: `node --test scripts/site/build.test.mjs`, then
 `cd site && npm ci && npx playwright install chromium && npm test`. The browser tests expect a
 build with the archive.
 
-The Benchmark site workflow still builds and deploys the `0.1` branch; it moves to this builder once
-Carve 0.2.0 is released. Generated `_site` files stay local.
+The Deploy benchmark site workflow (`.github/workflows/deploy.yml`) builds this site on every pull
+request and deploys it from `main`. Generated `_site` files stay local.
