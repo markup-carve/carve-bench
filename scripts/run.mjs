@@ -1,5 +1,6 @@
 // Reruns the whole benchmark: fetch and build the engines, run the four lanes one after another, rewrite results/ and charts/.
 //   npm run bench                 15 rounds of at least 200 ms
+//   npm run bench -- --rounds 7   7 rounds of at least 200 ms
 //   npm run bench -- --quick      2 rounds of 20 ms, for a smoke test (results go to build/quick, nothing published)
 import { execFileSync } from 'node:child_process'
 import { cpus, loadavg, release } from 'node:os'
@@ -9,7 +10,8 @@ import { writeDocuments } from './documents.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
 const quick = process.argv.includes('--quick')
-const ROUNDS = quick ? '2' : '15'
+const roundsArg = process.argv.indexOf('--rounds')
+const ROUNDS = quick ? '2' : roundsArg > 0 ? String(Number(process.argv[roundsArg + 1])) : '15'
 const SAMPLE_MS = quick ? '20' : '200'
 const OUT = quick ? join(ROOT, 'build/quick') : join(ROOT, 'results')
 const TARGET = process.env.CARGO_TARGET_DIR ?? join(ROOT, 'engines/rs/target')

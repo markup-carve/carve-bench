@@ -48,7 +48,8 @@ function engines(bool $part01): array
     return [
         ['id' => 'carve02', 'label' => 'Carve 0.2', 'version' => '0.2 (next2, MarkupCarve\\Carve\\Carve)', 'lang' => 'crv',
             'parse' => static fn (string $s): mixed => Carve::parse($s),
-            'html' => static fn (string $s): string => Carve::toHtml($s)],
+            // Non-empty options (the default extension list) skip the CoreLayout shortcut toHtml takes without them.
+            'html' => static fn (string $s): string => Carve::toHtml($s, ['extensions' => []])],
         ['id' => 'league-gfm', 'label' => 'league/commonmark GFM', 'version' => $installed('league/commonmark'), 'lang' => 'md',
             'parse' => static fn (string $s): mixed => $gfmParser->parse($s),
             'html' => static fn (string $s): string => $gfm->convert($s)->getContent()],

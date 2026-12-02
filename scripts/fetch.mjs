@@ -19,9 +19,11 @@ function head(dir) {
 mkdirSync(ENGINES, { recursive: true })
 for (const [name, pin] of Object.entries(pins)) {
   const dir = join(ENGINES, name)
-  if (!existsSync(join(dir, '.git'))) run('git', ['clone', '--quiet', '--no-checkout', pin.url, dir], ROOT)
-  if (existsSync(join(dir, '.git')) && head(dir) !== pin.commit) {
-    run('git', ['fetch', '--quiet', 'origin', pin.ref], dir)
+  const fresh = !existsSync(join(dir, '.git'))
+  if (fresh) run('git', ['clone', '--quiet', '--no-checkout', pin.url, dir], ROOT)
+  // A --no-checkout clone whose HEAD already is the pin still needs the checkout.
+  if (fresh || head(dir) !== pin.commit) {
+    if (head(dir) !== pin.commit) run('git', ['fetch', '--quiet', 'origin', pin.ref], dir)
     run('git', ['checkout', '--quiet', '--detach', pin.commit], dir)
   }
   const status = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: dir, encoding: 'utf8' })
