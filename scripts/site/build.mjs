@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cell, loadLanes, mbps, names, PHASE_TITLE, ratio, summary } from '../report.mjs'
 
 const REPO = 'https://github.com/markup-carve/carve-bench'
-const PHASES = ['html', 'parse']
+const PHASES = ['html', 'parse', 'default']
 const LANGUAGE = { js: 'JavaScript', rust: 'Rust', 'php-jit-off': 'PHP', 'php-jit-tracing': 'PHP' }
 const CHARTS = [
   ['carve02-engines', 'engines'],
@@ -19,7 +19,8 @@ const CHARTS = [
 
 export const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 // A parse-only row renders with the same function as its full row, so it has no HTML measure of its own.
-const measured = (engine, phase) => phase !== 'html' || !engine.id.endsWith('-parse-only')
+const measured = (engine, phase) => phase === 'default' ? ['carve02', 'carve01'].includes(engine.id) : phase !== 'html' || !engine.id.endsWith('-parse-only')
+const phases = (lane) => PHASES.filter((phase) => phase !== 'default' || lane.data.cells.some((cell) => cell.phase === 'default'))
 const fixed = (value, digits = 1) => value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
 /** Every number the page shows, from the lane files; the committed RESULTS.md must agree with it. */
@@ -40,12 +41,13 @@ export function collect(root) {
       runtime: lane.data.runtime,
       documents: names(lane),
       engines: lane.data.engines.map(({ id, label, version }) => ({ id, label, version })),
-      rows: lane.data.engines.flatMap((engine) => names(lane).flatMap((document) => PHASES.filter((phase) => measured(engine, phase)).map((phase) => {
+      rows: lane.data.engines.flatMap((engine) => names(lane).flatMap((document) => phases(lane).filter((phase) => measured(engine, phase)).map((phase) => {
         const measured = cell(lane, engine.id, document, phase)
         assert.ok(measured, `Missing cell ${lane.id} ${engine.id} ${document} ${phase}`)
-        return { engine: engine.id, document, phase, medianUs: measured.medianUs, mbps: Number(mbps(measured).toFixed(2)) }
+        return { engine: engine.id, document, phase, medianUs: measured.medianUs, mbps: Number(mbps(measured).toFixed(2)),
+          ...(phase === 'default' ? { identicalToTreeRoute: measured.identicalToTreeRoute } : {}) }
       }))),
-      ratios: names(lane).flatMap((document) => PHASES.map((phase) => ({ document, phase, ratio: Number(ratio(lane, document, phase).toFixed(2)) }))),
+      ratios: names(lane).flatMap((document) => phases(lane).map((phase) => ({ document, phase, ratio: Number(ratio(lane, document, phase).toFixed(2)) }))),
     })),
   }
   return { lanes, environment, evidence }
@@ -76,13 +78,13 @@ function throughputTable(lane, phase) {
 function ratioTable(lanes) {
   const documents = names(lanes[0])
   const head = `<tr><th scope="col">Lane</th><th scope="col">Measure</th>${documents.map((d) => `<th scope="col">${escape(d)}</th>`).join('')}</tr>`
-  const rows = lanes.flatMap((lane) => ['parse', 'html'].map((phase) => `<tr><th scope="row">${escape(lane.title)}</th><td>${PHASE_TITLE[phase]}</td>${documents.map((d) => `<td>${ratio(lane, d, phase).toFixed(2)}x</td>`).join('')}</tr>`))
+  const rows = lanes.flatMap((lane) => phases(lane).map((phase) => `<tr><th scope="row">${escape(lane.title)}</th><td>${PHASE_TITLE[phase]}</td>${documents.map((d) => `<td>${ratio(lane, d, phase).toFixed(2)}x</td>`).join('')}</tr>`))
   return `<div class="table-scroll"><table class="ratios"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table></div>`
 }
 
 function laneSection(root, lane) {
-  const charts = PHASES.map((phase) => `${lane.id}-${phase}`).filter((name) => existsSync(resolve(root, 'charts', `${name}.svg`)))
-  return `<article class="lane" id="lane-${lane.id}" data-language="${escape(LANGUAGE[lane.id] ?? lane.title)}"><h3>${escape(lane.title)}</h3><p class="run">${escape(lane.data.runtime)}. Load average at start ${lane.data.load.start.loadavg.join(', ')}, at end ${lane.data.load.end.loadavg.join(', ')}.</p>${PHASES.map((phase) => throughputTable(lane, phase)).join('')}${charts.map((name) => figure(root, name)).join('')}</article>`
+  const charts = phases(lane).map((phase) => `${lane.id}-${phase}`).filter((name) => existsSync(resolve(root, 'charts', `${name}.svg`)))
+  return `<article class="lane" id="lane-${lane.id}" data-language="${escape(LANGUAGE[lane.id] ?? lane.title)}"><h3>${escape(lane.title)}</h3><p class="run">${escape(lane.data.runtime)}. Load average at start ${lane.data.load.start.loadavg.join(', ')}, at end ${lane.data.load.end.loadavg.join(', ')}.</p>${phases(lane).map((phase) => throughputTable(lane, phase)).join('')}${charts.map((name) => figure(root, name)).join('')}</article>`
 }
 
 const ARCHIVE_BANNER = '<p class="archive-banner" role="note">Archived Carve 0.1 results, frozen at the 0.1 release line. <a href="../">Current Carve 0.2 results</a></p>'
@@ -111,7 +113,8 @@ export async function buildArchive(source, destination) {
 }
 
 export function render(root, { lanes, environment }, revision) {
-  const ratios = lanes.flatMap((lane) => names(lane).flatMap((d) => PHASES.map((phase) => ratio(lane, d, phase))))
+  const hasDefault = phases(lanes[0]).includes('default')
+  const ratios = lanes.flatMap((lane) => names(lane).flatMap((d) => phases(lane).map((phase) => ratio(lane, d, phase))))
   const day = environment.startedAt.slice(0, 10)
   const commits = Object.entries(environment.engines).map(([name, sha]) => `<li>${escape(name)} <code>${escape(sha)}</code></li>`).join('')
   const documents = names(lanes[0])
@@ -122,11 +125,11 @@ export function render(root, { lanes, environment }, revision) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Carve 0.2 engine benchmarks against Carve 0.1 and peer libraries, with downloadable charts and raw samples."><title>Carve benchmarks</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
 <body><a class="skip" href="#main">Skip to results</a><header><a class="brand" href="./">Carve / benchmarks</a><nav aria-label="Sections"><a href="#engines">Carve 0.2</a><a href="#versus">0.2 against 0.1</a><a href="#lanes">Per language</a><a href="#method">Method</a><a href="0.1/">0.1 archive</a></nav></header>
-<main id="main"><section class="intro"><p class="eyebrow">Carve 0.2 · normal path</p><h1>How fast is Carve 0.2?</h1><p>The three Carve 0.2 engines measured against their Carve 0.1 engines and against the peers of their own language. Each Carve engine parses to its full tree and renders HTML from it; no Carve fast path is measured. Three peers build no tree (markdown-it, pulldown-cmark, jotdown); their labels say so.</p><p>Carve 0.2 is ${fixed(Math.min(...ratios), 1)}x to ${fixed(Math.max(...ratios), 1)}x as fast as Carve 0.1 across every lane, document and measure.</p><p class="run">Run of ${escape(day)} on ${escape(environment.cpu)} (${environment.cores} threads). Higher MB/s is better.</p></section>
+<main id="main"><section class="intro"><p class="eyebrow">Carve 0.2 · normal path${hasDefault ? ' and default call' : ''}</p><h1>How fast is Carve 0.2?</h1><p>The three Carve 0.2 engines measured against their Carve 0.1 engines and against the peers of their own language. ${hasDefault ? 'The parse and HTML measures use the normal path; the default-call measure allows Carve shortcuts.' : 'Each Carve engine parses to its full tree and renders HTML from it; no Carve fast path is measured.'} Three peers build no tree (markdown-it, pulldown-cmark, jotdown); their labels say so.</p><p>Carve 0.2 is ${fixed(Math.min(...ratios), 1)}x to ${fixed(Math.max(...ratios), 1)}x as fast as Carve 0.1 across every lane, document and measure.</p><p class="run">Run of ${escape(day)} on ${escape(environment.cpu)} (${environment.cores} threads). Higher MB/s is better.</p></section>
 <section id="engines"><p class="eyebrow">Carve 0.2</p><h2>Throughput by language</h2><p>Pick a language, a measure and a document to compare Carve 0.2 with Carve 0.1 and the peers of that language. The chart under it sets the three Carve 0.2 engines side by side, parse plus HTML.</p>
-<div class="chart-controls" id="filter-controls" hidden><label>Language <select id="lane">${laneOptions}</select></label><label>Measure <select id="phase"><option value="html">${PHASE_TITLE.html}</option><option value="parse">${PHASE_TITLE.parse}</option></select></label><label>Document <select id="document">${documentOptions}</select></label></div>
+<div class="chart-controls" id="filter-controls" hidden><label>Language <select id="lane">${laneOptions}</select></label><label>Measure <select id="phase"><option value="html">${PHASE_TITLE.html}</option><option value="parse">${PHASE_TITLE.parse}</option>${hasDefault ? `<option value="default">${PHASE_TITLE.default}</option>` : ''}</select></label><label>Document <select id="document">${documentOptions}</select></label></div>
 <p id="filter-status" class="visually-hidden" role="status"></p><div id="interactive-chart"></div>${figure(root, CHARTS[0][0])}</section>
-<section id="versus"><p class="eyebrow">Carve 0.2 against Carve 0.1</p><h2>Speed ratio of the medians</h2><p>Above 1x means Carve 0.2 is faster. Carve 0.1 takes its tree route here too, so both versions build the same kind of tree.</p>${figure(root, CHARTS[1][0])}${ratioTable(lanes)}</section>
+<section id="versus"><p class="eyebrow">Carve 0.2 against Carve 0.1</p><h2>Speed ratio of the medians</h2><p>Above 1x means Carve 0.2 is faster. ${hasDefault ? 'The parse and HTML rows use the tree route; the default-call row allows shortcuts.' : 'Carve 0.1 takes its tree route here too, so both versions build the same kind of tree.'}</p>${figure(root, CHARTS[1][0])}${ratioTable(lanes)}</section>
 <section id="lanes"><p class="eyebrow">Per language</p><h2>Every engine, every document</h2><p>MB/s of each engine's own input, from the median of ${lanes[0].data.method.rounds} rounds. Peers marked "(no tree)" stream their output and never hold the document; the like-for-like peers are the ones that build a tree. The <a href="${REPO}#not-like-for-like-what-each-engine-builds">README</a> lists what each engine builds.</p>${lanes.map((lane) => laneSection(root, lane)).join('')}</section>
 <section id="method"><p class="eyebrow">Read the measurements</p><h2>Method and source commits</h2><p class="provenance">Measured ${escape(environment.startedAt)} to ${escape(environment.finishedAt)}, Linux ${escape(environment.kernel)}, Node ${escape(environment.node)}, PHP ${escape(environment.php)}, ${escape(environment.rustc)}. Load average at start ${environment.loadAtStart.join(', ')}, at end ${environment.loadAtEnd.join(', ')}. Harness commit <code>${escape(environment.benchCommit)}</code>.</p><ul class="provenance">${commits}</ul><p class="downloads">Raw results: ${downloads}<a href="evidence.json" download>evidence.json</a></p><p>The site is built from the committed results at <a href="${REPO}/commit/${escape(revision)}"><code>${escape(revision.slice(0, 12))}</code></a> and runs no benchmarks. The <a href="0.1/">Carve 0.1 archive</a> keeps the earlier site with its reports.</p></section>
 </main>

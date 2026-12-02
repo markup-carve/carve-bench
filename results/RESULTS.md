@@ -1,86 +1,120 @@
 # Results
 
-Measured 2026-12-01T00:04:52.584Z to 2026-12-01T00:12:43.088Z on AMD Ryzen 9 PRO 7940HS w/ Radeon 780M Graphics (16 threads), Linux 7.0.0-42-generic. v22.22.2, PHP 8.5.13, rustc 1.97.1 (8bab26f4f 2026-07-14). Harness commit `963a8d92f3ba836200f9096572c87399733ec221`. Engine commits: carve-js `fe4fcdbc5645a54e2c0fb2ddd844841785a532f3`, carve-rs `02ed9b0dd094bc1f9afccc3cf9490abf6150a8bf`, carve-php `73e0cbe6a42e29ecd9f4dc0bbfd5a49cc77a97f2`, carve-js-0.1 `794d96425355a309765c5ca254ee4f19b6bacfca`, carve-rs-0.1 `0a56283f1e745643bc78cdd6fb11ac7344fb88c7`, carve-php-0.1 `540daa81c1afb562cd5980c89f9cddf53bfb4fb8`. Load average at start 3.87, 3.49, 3.26, at end 2.68, 3.11, 3.21.
+Measured 2026-12-02T21:43:59.570Z to 2026-12-02T21:56:12.449Z on AMD Ryzen 9 PRO 7940HS w/ Radeon 780M Graphics (16 threads), Linux 7.0.0-42-generic. v22.22.2, PHP 8.5.13, rustc 1.97.1 (8bab26f4f 2026-07-14). Harness commit `b691ef933c62d20384345d8b1aba56d3fadad181`. Engine commits: carve-js `1cd9817d15b9b1e4c54eacecea462a0af566f690`, carve-rs `4bf25c8aab61b98a243b4cee843e34f691e884dd`, carve-php `ceb41c69f43d6e28e7955cb9e66c7d20444fe8f3`, carve-js-0.1 `794d96425355a309765c5ca254ee4f19b6bacfca`, carve-rs-0.1 `0a56283f1e745643bc78cdd6fb11ac7344fb88c7`, carve-php-0.1 `540daa81c1afb562cd5980c89f9cddf53bfb4fb8`, djot.js-main `fd0c3af998bc33dd2ba25f63186c556ba902cdc6`. Load average at start 8.43, 15.04, 16.93, at end 8.34, 9.41, 12.61.
 
 ### Parse plus HTML, normal path
 
 | JavaScript: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 12.8 | 31.3 | 19.7 | 23.5 | 13.1 |
-| Carve 0.1 | 0.6 | 7.4 | 2.2 | 2.3 | 1.1 |
-| markdown-it (token list) | 6.9 | 16.5 | 12.4 | 15.2 | 7.9 |
-| commonmark.js | 15.7 | 45.2 | 37.1 | 37.9 | 11.2 |
-| djot.js | 5.7 | 22.3 | 12.5 | 18.3 | 7.8 |
+| Carve 0.2 | 10.8 | 29.1 | 18.8 | 18.4 | 8.4 |
+| Carve 0.1 | 0.5 | 6.4 | 1.6 | 1.6 | 1.0 |
+| markdown-it (token list) | 6.3 | 16.2 | 11.4 | 12.8 | 7.1 |
+| commonmark.js | 13.0 | 40.3 | 32.0 | 32.4 | 10.5 |
+| djot.js | 4.7 | 18.0 | 10.2 | 14.3 | 5.2 |
+| djot.js main (unreleased) | 8.7 | 34.6 | 17.5 | 22.3 | 10.0 |
 
 | Rust: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 33.4 | 75.6 | 58.8 | 58.0 | 21.0 |
-| Carve 0.1 | 7.4 | 33.5 | 29.4 | 8.3 | 2.4 |
-| pulldown-cmark (no tree) | 128.4 | 260.9 | 234.0 | 213.1 | 158.2 |
-| comrak | 46.8 | 103.6 | 88.9 | 85.6 | 35.5 |
-| comrak + extensions | 42.2 | 90.0 | 72.1 | 72.2 | 23.4 |
-| jotdown (no tree) | 50.9 | 106.8 | 83.9 | 96.5 | 64.0 |
+| Carve 0.2 | 27.6 | 68.8 | 51.4 | 47.6 | 15.0 |
+| Carve 0.1 | 6.7 | 31.3 | 26.4 | 6.9 | 2.0 |
+| pulldown-cmark (no tree) | 104.1 | 231.4 | 209.5 | 189.6 | 137.4 |
+| comrak | 46.2 | 109.8 | 86.6 | 77.6 | 35.5 |
+| comrak + extensions | 35.9 | 92.6 | 61.4 | 54.8 | 25.5 |
+| jotdown (no tree) | 46.5 | 103.7 | 76.3 | 76.0 | 58.6 |
 
 | PHP, JIT off: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 1.9 | 6.9 | 4.5 | 6.2 | 2.4 |
-| Carve 0.1 | 0.3 | 2.9 | 1.0 | 1.4 | 0.4 |
-| league/commonmark GFM | 1.2 | 3.7 | 2.4 | 3.4 | 1.6 |
-| php-collective/djot | 2.9 | 5.8 | 4.1 | 5.7 | 3.8 |
+| Carve 0.2 | 1.3 | 4.8 | 3.1 | 3.8 | 1.7 |
+| Carve 0.1 | 0.1 | 1.5 | 0.6 | 0.9 | 0.2 |
+| league/commonmark GFM | 1.0 | 2.8 | 1.9 | 2.6 | 1.2 |
+| php-collective/djot | 1.8 | 4.9 | 2.8 | 3.7 | 1.8 |
 
 | PHP, opcache.jit=tracing: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 2.9 | 10.2 | 6.2 | 8.3 | 2.9 |
-| Carve 0.1 | 0.3 | 3.5 | 1.2 | 1.8 | 0.4 |
-| league/commonmark GFM | 1.2 | 3.4 | 2.3 | 3.3 | 1.6 |
-| php-collective/djot | 2.8 | 6.2 | 4.1 | 5.4 | 3.8 |
+| Carve 0.2 | 1.5 | 7.9 | 2.0 | 5.7 | 2.0 |
+| Carve 0.1 | 0.3 | 2.6 | 1.0 | 1.4 | 0.3 |
+| league/commonmark GFM | 1.0 | 3.0 | 1.7 | 2.2 | 1.1 |
+| php-collective/djot | 1.7 | 4.3 | 2.4 | 3.5 | 1.8 |
 
 ### Parse to tree
 
 | JavaScript: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 13.7 | 32.6 | 20.5 | 28.6 | 15.3 |
-| Carve 0.1 | 0.6 | 7.7 | 1.6 | 2.5 | 1.2 |
-| markdown-it (token list) | 7.5 | 18.2 | 13.0 | 15.5 | 8.5 |
-| commonmark.js | 24.8 | 67.3 | 50.8 | 49.4 | 18.8 |
-| djot.js | 7.1 | 25.8 | 15.3 | 20.4 | 9.5 |
+| Carve 0.2 | 9.2 | 27.7 | 19.5 | 23.5 | 10.9 |
+| Carve 0.1 | 0.5 | 6.9 | 1.4 | 2.0 | 0.9 |
+| markdown-it (token list) | 7.0 | 16.5 | 12.4 | 14.4 | 7.7 |
+| commonmark.js | 21.2 | 57.6 | 44.4 | 43.4 | 16.5 |
+| djot.js | 6.1 | 21.3 | 12.8 | 17.0 | 8.1 |
+| djot.js main (unreleased) | 13.5 | 41.1 | 21.1 | 32.1 | 13.4 |
 
 | Rust: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 45.3 | 92.0 | 79.0 | 83.5 | 32.1 |
-| Carve 0.2, no resolve | 58.7 | 114.0 | 105.8 | 119.6 | 69.7 |
-| Carve 0.1 | 8.5 | 41.9 | 39.0 | 10.6 | 2.9 |
-| pulldown-cmark (no tree) | 124.8 | 285.7 | 262.0 | 233.0 | 156.9 |
-| comrak | 58.6 | 140.1 | 114.8 | 102.9 | 46.8 |
-| comrak + extensions | 56.0 | 127.5 | 93.4 | 97.3 | 31.2 |
-| jotdown (no tree) | 54.7 | 123.2 | 91.5 | 118.5 | 70.7 |
+| Carve 0.2 | 37.9 | 82.8 | 68.7 | 74.9 | 24.6 |
+| Carve 0.2, no resolve | 48.0 | 103.3 | 86.6 | 82.5 | 53.8 |
+| Carve 0.1 | 7.2 | 38.0 | 32.8 | 9.3 | 2.5 |
+| pulldown-cmark (no tree) | 113.6 | 255.6 | 214.9 | 187.5 | 138.0 |
+| comrak | 55.9 | 139.2 | 113.3 | 104.1 | 51.6 |
+| comrak + extensions | 52.2 | 121.9 | 88.5 | 81.8 | 32.0 |
+| jotdown (no tree) | 49.7 | 119.9 | 87.9 | 98.0 | 65.5 |
 
 | PHP, JIT off: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 2.4 | 7.9 | 5.3 | 7.6 | 3.5 |
-| Carve 0.1 | 0.4 | 4.8 | 1.3 | 1.9 | 0.6 |
-| league/commonmark GFM | 1.4 | 4.5 | 2.8 | 3.7 | 2.1 |
-| php-collective/djot | 2.8 | 8.3 | 5.7 | 7.3 | 5.0 |
+| Carve 0.2 | 1.7 | 5.2 | 3.9 | 5.2 | 2.9 |
+| Carve 0.1 | 0.2 | 2.6 | 0.8 | 0.9 | 0.4 |
+| league/commonmark GFM | 1.2 | 3.7 | 2.2 | 3.1 | 1.8 |
+| php-collective/djot | 2.3 | 6.2 | 3.9 | 5.2 | 3.1 |
 
 | PHP, opcache.jit=tracing: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 3.1 | 13.2 | 8.2 | 10.2 | 4.9 |
-| Carve 0.1 | 0.4 | 5.9 | 1.6 | 2.5 | 0.7 |
-| league/commonmark GFM | 1.5 | 4.3 | 2.9 | 3.9 | 2.1 |
-| php-collective/djot | 2.8 | 7.8 | 5.3 | 6.8 | 5.1 |
+| Carve 0.2 | 1.9 | 6.7 | 2.8 | 5.3 | 3.5 |
+| Carve 0.1 | 0.3 | 5.0 | 1.3 | 1.9 | 0.5 |
+| league/commonmark GFM | 1.2 | 3.5 | 2.1 | 2.9 | 1.7 |
+| php-collective/djot | 2.2 | 5.3 | 3.5 | 3.7 | 3.0 |
 
 ### Carve 0.2 against Carve 0.1 (speed ratio of the medians, above 1x means 0.2 is faster)
 
 | Lane | Measure | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|---|--:|--:|--:|--:|--:|
-| JavaScript | parse to tree | 23.49x | 4.22x | 12.84x | 11.68x | 12.37x |
-| JavaScript | parse plus HTML | 22.32x | 4.23x | 9.12x | 10.03x | 11.55x |
-| Rust | parse to tree | 5.35x | 2.20x | 2.03x | 7.85x | 10.94x |
-| Rust | parse plus HTML | 4.52x | 2.26x | 2.00x | 6.96x | 8.64x |
-| PHP, JIT off | parse to tree | 6.58x | 1.63x | 4.01x | 4.01x | 6.33x |
-| PHP, JIT off | parse plus HTML | 6.53x | 2.36x | 4.48x | 4.33x | 6.52x |
-| PHP, opcache.jit=tracing | parse to tree | 7.22x | 2.24x | 5.20x | 4.16x | 7.08x |
-| PHP, opcache.jit=tracing | parse plus HTML | 8.34x | 2.93x | 5.39x | 4.67x | 6.87x |
+| JavaScript | parse to tree | 19.91x | 4.02x | 14.07x | 11.67x | 12.00x |
+| JavaScript | parse plus HTML | 23.07x | 4.57x | 11.58x | 11.47x | 8.66x |
+| Rust | parse to tree | 5.29x | 2.18x | 2.09x | 8.07x | 9.82x |
+| Rust | parse plus HTML | 4.11x | 2.20x | 1.95x | 6.88x | 7.48x |
+| PHP, JIT off | parse to tree | 8.10x | 2.04x | 4.77x | 5.51x | 7.55x |
+| PHP, JIT off | parse plus HTML | 9.09x | 3.29x | 4.95x | 4.32x | 9.41x |
+| PHP, opcache.jit=tracing | parse to tree | 5.57x | 1.35x | 2.23x | 2.80x | 7.02x |
+| PHP, opcache.jit=tracing | parse plus HTML | 5.35x | 3.02x | 2.12x | 4.24x | 6.81x |
+
+### Default call: Carve 0.2 against Carve 0.1, shortcuts on
+
+Speed ratio of the medians (0.1 time / 0.2 time; above 1x means 0.2 is faster).
+
+| Lane | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
+|---|--:|--:|--:|--:|--:|
+| JavaScript | 1.41x | 2.80x | 9.68x | 10.83x | 8.27x |
+| Rust | 4.72x | 2.36x | 2.21x | 4.98x | 5.84x |
+| PHP, JIT off | 3.57x | 2.55x | 4.80x | 4.81x | 9.03x |
+| PHP, opcache.jit=tracing | 2.33x | 2.10x | 2.21x | 3.72x | 6.66x |
+
+JavaScript: Carve 0.2 `render(src)`; Carve 0.1 `carveToHtml(src)`.
+
+Rust: Carve 0.2 `carve::render(src, &carve::Options::default())`; Carve 0.1 `carve01::to_html(src)`.
+
+PHP, JIT off: Carve 0.2 `Carve::toHtml($s)`; Carve 0.1 `CarveConverter::convert($s)`.
+
+PHP, opcache.jit=tracing: Carve 0.2 `Carve::toHtml($s)`; Carve 0.1 `CarveConverter::convert($s)`.
+
+Byte-identical to the same version's tree-route HTML:
+
+| Lane | Engine | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
+|---|---|--:|--:|--:|--:|--:|
+| JavaScript | Carve 0.2 | true | true | true | true | true |
+| JavaScript | Carve 0.1 | true | true | true | true | true |
+| Rust | Carve 0.2 | true | true | true | true | true |
+| Rust | Carve 0.1 | true | true | true | true | true |
+| PHP, JIT off | Carve 0.2 | true | true | true | true | true |
+| PHP, JIT off | Carve 0.1 | false | false | false | false | false |
+| PHP, opcache.jit=tracing | Carve 0.2 | true | true | true | true | true |
+| PHP, opcache.jit=tracing | Carve 0.1 | false | false | false | false | false |
 
 ### Element counts of the 0.1 and the 0.2 HTML of the `.crv` documents
 
@@ -112,132 +146,137 @@ Measured 2026-12-01T00:04:52.584Z to 2026-12-01T00:12:43.088Z on AMD Ryzen 9 PRO
 
 ### JavaScript
 
-Runtime: Node v22.22.2. Load average (1, 5, 15 min) at start 3.87, 3.49, 3.26, at end 4.19, 3.67, 3.35.
+Runtime: Node v22.22.2. Load average (1, 5, 15 min) at start 8.43, 15.04, 16.93, at end 6.29, 11.93, 15.49.
 
 | Engine | Document | Bytes | Parse median µs | Parse min µs | Parse MB/s | HTML median µs | HTML min µs | HTML MB/s |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
-| Carve 0.2 | commonmark-core | 49,732 | 3,620.4 | 3,443.3 | 13.7 | 3,878.3 | 3,602.2 | 12.8 |
-| Carve 0.1 | commonmark-core | 49,732 | 85,026.1 | 74,596.4 | 0.6 | 86,552.1 | 69,266.8 | 0.6 |
-| markdown-it (token list) | commonmark-core | 50,332 | 6,673.0 | 6,166.2 | 7.5 | 7,324.1 | 7,063.4 | 6.9 |
-| commonmark.js | commonmark-core | 50,332 | 2,031.8 | 1,914.6 | 24.8 | 3,197.0 | 3,140.0 | 15.7 |
-| djot.js | commonmark-core | 49,732 | 6,962.9 | 6,251.6 | 7.1 | 8,699.4 | 7,687.5 | 5.7 |
-| Carve 0.2 | prose | 31,069 | 954.3 | 931.2 | 32.6 | 992.7 | 941.8 | 31.3 |
-| Carve 0.1 | prose | 31,069 | 4,024.6 | 3,595.7 | 7.7 | 4,197.3 | 3,957.0 | 7.4 |
-| markdown-it (token list) | prose | 31,257 | 1,713.8 | 1,646.9 | 18.2 | 1,893.0 | 1,740.4 | 16.5 |
-| commonmark.js | prose | 31,257 | 464.5 | 453.8 | 67.3 | 691.5 | 654.1 | 45.2 |
-| djot.js | prose | 31,069 | 1,206.4 | 1,165.8 | 25.8 | 1,393.0 | 1,284.4 | 22.3 |
-| Carve 0.2 | lists-tables | 20,332 | 990.3 | 902.9 | 20.5 | 1,032.2 | 1,015.6 | 19.7 |
-| Carve 0.1 | lists-tables | 20,332 | 12,712.9 | 11,468.2 | 1.6 | 9,409.7 | 7,753.8 | 2.2 |
-| markdown-it (token list) | lists-tables | 20,513 | 1,577.0 | 1,469.1 | 13.0 | 1,659.8 | 1,587.5 | 12.4 |
-| commonmark.js | lists-tables | 20,513 | 403.5 | 382.8 | 50.8 | 553.6 | 548.3 | 37.1 |
-| djot.js | lists-tables | 20,420 | 1,331.1 | 1,291.6 | 15.3 | 1,629.2 | 1,518.8 | 12.5 |
-| Carve 0.2 | reference-heavy | 20,617 | 720.2 | 701.0 | 28.6 | 878.5 | 839.6 | 23.5 |
-| Carve 0.1 | reference-heavy | 20,617 | 8,411.5 | 7,811.8 | 2.5 | 8,809.6 | 7,837.8 | 2.3 |
-| markdown-it (token list) | reference-heavy | 20,737 | 1,334.7 | 1,294.8 | 15.5 | 1,361.7 | 1,321.0 | 15.2 |
-| commonmark.js | reference-heavy | 20,737 | 419.9 | 390.7 | 49.4 | 546.8 | 513.0 | 37.9 |
-| djot.js | reference-heavy | 20,617 | 1,012.6 | 869.6 | 20.4 | 1,124.3 | 1,060.2 | 18.3 |
-| Carve 0.2 | 1mb | 1,095,785 | 71,789.4 | 69,419.2 | 15.3 | 83,359.8 | 80,344.3 | 13.1 |
-| Carve 0.1 | 1mb | 1,095,785 | 888,204.9 | 866,298.3 | 1.2 | 962,926.7 | 922,136.5 | 1.1 |
-| markdown-it (token list) | 1mb | 1,105,586 | 130,628.9 | 124,430.4 | 8.5 | 140,771.5 | 134,224.2 | 7.9 |
-| commonmark.js | 1mb | 1,105,586 | 58,661.6 | 57,142.2 | 18.8 | 98,538.3 | 96,772.3 | 11.2 |
-| djot.js | 1mb | 1,096,577 | 115,262.9 | 110,854.5 | 9.5 | 140,661.8 | 124,174.8 | 7.8 |
+| Carve 0.2 | commonmark-core | 49,732 | 5,395.6 | 3,705.6 | 9.2 | 4,604.3 | 4,030.1 | 10.8 |
+| Carve 0.1 | commonmark-core | 49,732 | 107,429.2 | 88,043.7 | 0.5 | 106,227.0 | 74,810.0 | 0.5 |
+| markdown-it (token list) | commonmark-core | 50,332 | 7,153.9 | 6,845.3 | 7.0 | 8,018.1 | 7,318.7 | 6.3 |
+| commonmark.js | commonmark-core | 50,332 | 2,375.3 | 2,088.0 | 21.2 | 3,869.3 | 3,484.4 | 13.0 |
+| djot.js | commonmark-core | 49,732 | 8,127.1 | 7,319.9 | 6.1 | 10,680.3 | 8,524.0 | 4.7 |
+| djot.js main (unreleased) | commonmark-core | 49,732 | 3,689.4 | 3,136.0 | 13.5 | 5,742.6 | 4,664.5 | 8.7 |
+| Carve 0.2 | prose | 31,069 | 1,121.2 | 982.3 | 27.7 | 1,067.7 | 1,048.1 | 29.1 |
+| Carve 0.1 | prose | 31,069 | 4,511.5 | 4,154.6 | 6.9 | 4,883.3 | 4,388.1 | 6.4 |
+| markdown-it (token list) | prose | 31,257 | 1,890.5 | 1,779.6 | 16.5 | 1,931.6 | 1,888.0 | 16.2 |
+| commonmark.js | prose | 31,257 | 542.6 | 499.1 | 57.6 | 775.3 | 706.1 | 40.3 |
+| djot.js | prose | 31,069 | 1,456.2 | 1,360.9 | 21.3 | 1,729.8 | 1,592.2 | 18.0 |
+| djot.js main (unreleased) | prose | 31,069 | 756.3 | 636.1 | 41.1 | 897.5 | 774.5 | 34.6 |
+| Carve 0.2 | lists-tables | 20,332 | 1,042.8 | 981.9 | 19.5 | 1,082.4 | 1,061.3 | 18.8 |
+| Carve 0.1 | lists-tables | 20,332 | 14,671.7 | 12,255.3 | 1.4 | 12,537.4 | 9,355.7 | 1.6 |
+| markdown-it (token list) | lists-tables | 20,513 | 1,654.9 | 1,603.6 | 12.4 | 1,794.3 | 1,687.1 | 11.4 |
+| commonmark.js | lists-tables | 20,513 | 461.6 | 424.4 | 44.4 | 640.1 | 603.1 | 32.0 |
+| djot.js | lists-tables | 20,420 | 1,589.7 | 1,508.3 | 12.8 | 2,011.6 | 1,793.8 | 10.2 |
+| djot.js main (unreleased) | lists-tables | 20,420 | 966.9 | 731.3 | 21.1 | 1,164.7 | 855.2 | 17.5 |
+| Carve 0.2 | reference-heavy | 20,617 | 878.8 | 780.2 | 23.5 | 1,123.3 | 977.2 | 18.4 |
+| Carve 0.1 | reference-heavy | 20,617 | 10,254.8 | 10,124.8 | 2.0 | 12,881.5 | 10,819.9 | 1.6 |
+| markdown-it (token list) | reference-heavy | 20,737 | 1,435.6 | 1,295.7 | 14.4 | 1,615.4 | 1,389.5 | 12.8 |
+| commonmark.js | reference-heavy | 20,737 | 477.8 | 451.9 | 43.4 | 639.4 | 599.7 | 32.4 |
+| djot.js | reference-heavy | 20,617 | 1,214.1 | 1,088.8 | 17.0 | 1,444.9 | 1,095.8 | 14.3 |
+| djot.js main (unreleased) | reference-heavy | 20,617 | 641.3 | 472.2 | 32.1 | 922.9 | 665.4 | 22.3 |
+| Carve 0.2 | 1mb | 1,095,785 | 100,782.7 | 85,852.8 | 10.9 | 130,804.9 | 88,995.3 | 8.4 |
+| Carve 0.1 | 1mb | 1,095,785 | 1,209,249.1 | 1,014,532.8 | 0.9 | 1,132,312.8 | 1,055,214.4 | 1.0 |
+| markdown-it (token list) | 1mb | 1,105,586 | 142,996.3 | 132,751.5 | 7.7 | 155,406.6 | 135,901.4 | 7.1 |
+| commonmark.js | 1mb | 1,105,586 | 67,156.6 | 61,442.3 | 16.5 | 105,571.4 | 96,362.2 | 10.5 |
+| djot.js | 1mb | 1,096,577 | 135,282.3 | 130,720.4 | 8.1 | 211,713.2 | 142,313.9 | 5.2 |
+| djot.js main (unreleased) | 1mb | 1,096,577 | 81,957.3 | 60,384.9 | 13.4 | 109,213.3 | 87,059.6 | 10.0 |
 ### Rust
 
-Runtime: rustc 1.97.1 (8bab26f4f 2026-07-14). Load average (1, 5, 15 min) at start 4.19, 3.67, 3.35, at end 3.15, 3.44, 3.3.
+Runtime: rustc 1.97.1 (8bab26f4f 2026-07-14). Load average (1, 5, 15 min) at start 6.29, 11.93, 15.49, at end 8.11, 10.46, 14.45.
 
 | Engine | Document | Bytes | Parse median µs | Parse min µs | Parse MB/s | HTML median µs | HTML min µs | HTML MB/s |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
-| Carve 0.2 | commonmark-core | 49,732 | 1,097.9 | 1,073.4 | 45.3 | 1,489.2 | 1,410.0 | 33.4 |
-| Carve 0.2, no resolve | commonmark-core | 49,732 | 847.7 | 800.8 | 58.7 | 1,518.7 | 1,379.4 | 32.7 |
-| Carve 0.1 | commonmark-core | 49,732 | 5,873.6 | 5,050.8 | 8.5 | 6,734.3 | 6,124.2 | 7.4 |
-| pulldown-cmark (no tree) | commonmark-core | 50,332 | 403.2 | 374.1 | 124.8 | 392.0 | 376.4 | 128.4 |
-| comrak | commonmark-core | 50,332 | 859.2 | 789.1 | 58.6 | 1,075.4 | 948.1 | 46.8 |
-| comrak + extensions | commonmark-core | 50,332 | 899.5 | 868.1 | 56.0 | 1,193.6 | 1,054.3 | 42.2 |
-| jotdown (no tree) | commonmark-core | 49,732 | 908.9 | 880.2 | 54.7 | 977.4 | 934.0 | 50.9 |
-| Carve 0.2 | prose | 31,069 | 337.6 | 311.4 | 92.0 | 410.9 | 386.0 | 75.6 |
-| Carve 0.2, no resolve | prose | 31,069 | 272.6 | 252.0 | 114.0 | 399.3 | 380.5 | 77.8 |
-| Carve 0.1 | prose | 31,069 | 741.9 | 688.8 | 41.9 | 926.7 | 859.3 | 33.5 |
-| pulldown-cmark (no tree) | prose | 31,257 | 109.4 | 102.5 | 285.7 | 119.8 | 112.0 | 260.9 |
-| comrak | prose | 31,257 | 223.2 | 214.2 | 140.1 | 301.6 | 273.9 | 103.6 |
-| comrak + extensions | prose | 31,257 | 245.1 | 230.4 | 127.5 | 347.4 | 326.2 | 90.0 |
-| jotdown (no tree) | prose | 31,069 | 252.2 | 237.9 | 123.2 | 291.0 | 273.3 | 106.8 |
-| Carve 0.2 | lists-tables | 20,332 | 257.2 | 244.3 | 79.0 | 345.7 | 317.7 | 58.8 |
-| Carve 0.2, no resolve | lists-tables | 20,332 | 192.2 | 189.2 | 105.8 | 361.8 | 326.3 | 56.2 |
-| Carve 0.1 | lists-tables | 20,332 | 522.0 | 507.7 | 39.0 | 692.1 | 666.9 | 29.4 |
-| pulldown-cmark (no tree) | lists-tables | 20,513 | 78.3 | 73.9 | 262.0 | 87.7 | 84.2 | 234.0 |
-| comrak | lists-tables | 20,513 | 178.8 | 170.1 | 114.8 | 230.8 | 216.7 | 88.9 |
-| comrak + extensions | lists-tables | 20,513 | 219.5 | 209.8 | 93.4 | 284.3 | 265.1 | 72.1 |
-| jotdown (no tree) | lists-tables | 20,420 | 223.1 | 214.3 | 91.5 | 243.3 | 236.5 | 83.9 |
-| Carve 0.2 | reference-heavy | 20,617 | 246.9 | 237.6 | 83.5 | 355.3 | 342.8 | 58.0 |
-| Carve 0.2, no resolve | reference-heavy | 20,617 | 172.4 | 168.9 | 119.6 | 366.0 | 342.0 | 56.3 |
-| Carve 0.1 | reference-heavy | 20,617 | 1,939.1 | 1,893.3 | 10.6 | 2,472.6 | 2,377.0 | 8.3 |
-| pulldown-cmark (no tree) | reference-heavy | 20,737 | 89.0 | 86.1 | 233.0 | 97.3 | 95.1 | 213.1 |
-| comrak | reference-heavy | 20,737 | 201.6 | 196.6 | 102.9 | 242.2 | 225.8 | 85.6 |
-| comrak + extensions | reference-heavy | 20,737 | 213.2 | 201.5 | 97.3 | 287.4 | 255.7 | 72.2 |
-| jotdown (no tree) | reference-heavy | 20,617 | 174.0 | 169.9 | 118.5 | 213.7 | 211.6 | 96.5 |
-| Carve 0.2 | 1mb | 1,095,785 | 34,130.3 | 31,660.5 | 32.1 | 52,291.0 | 45,892.4 | 21.0 |
-| Carve 0.2, no resolve | 1mb | 1,095,785 | 15,723.9 | 15,303.5 | 69.7 | 50,972.4 | 44,076.2 | 21.5 |
-| Carve 0.1 | 1mb | 1,095,785 | 373,407.5 | 332,435.1 | 2.9 | 451,946.2 | 436,154.2 | 2.4 |
-| pulldown-cmark (no tree) | 1mb | 1,105,586 | 7,048.4 | 6,209.7 | 156.9 | 6,987.4 | 6,781.2 | 158.2 |
-| comrak | 1mb | 1,105,586 | 23,618.9 | 20,389.6 | 46.8 | 31,116.3 | 29,002.0 | 35.5 |
-| comrak + extensions | 1mb | 1,105,586 | 35,483.5 | 31,704.2 | 31.2 | 47,164.5 | 38,452.0 | 23.4 |
-| jotdown (no tree) | 1mb | 1,096,577 | 15,504.4 | 14,668.4 | 70.7 | 17,136.7 | 16,371.5 | 64.0 |
+| Carve 0.2 | commonmark-core | 49,732 | 1,310.6 | 1,095.0 | 37.9 | 1,804.6 | 1,537.6 | 27.6 |
+| Carve 0.2, no resolve | commonmark-core | 49,732 | 1,035.4 | 886.9 | 48.0 | 1,682.3 | 1,579.0 | 29.6 |
+| Carve 0.1 | commonmark-core | 49,732 | 6,927.9 | 6,147.0 | 7.2 | 7,426.0 | 6,507.6 | 6.7 |
+| pulldown-cmark (no tree) | commonmark-core | 50,332 | 443.1 | 431.4 | 113.6 | 483.7 | 422.4 | 104.1 |
+| comrak | commonmark-core | 50,332 | 901.0 | 799.3 | 55.9 | 1,090.0 | 975.9 | 46.2 |
+| comrak + extensions | commonmark-core | 50,332 | 963.9 | 820.1 | 52.2 | 1,400.3 | 1,146.9 | 35.9 |
+| jotdown (no tree) | commonmark-core | 49,732 | 1,001.4 | 867.7 | 49.7 | 1,069.7 | 965.3 | 46.5 |
+| Carve 0.2 | prose | 31,069 | 375.3 | 324.3 | 82.8 | 451.7 | 393.7 | 68.8 |
+| Carve 0.2, no resolve | prose | 31,069 | 300.8 | 280.4 | 103.3 | 409.6 | 389.8 | 75.8 |
+| Carve 0.1 | prose | 31,069 | 817.3 | 749.5 | 38.0 | 992.1 | 937.9 | 31.3 |
+| pulldown-cmark (no tree) | prose | 31,257 | 122.3 | 113.6 | 255.6 | 135.1 | 121.4 | 231.4 |
+| comrak | prose | 31,257 | 224.5 | 198.7 | 139.2 | 284.6 | 262.3 | 109.8 |
+| comrak + extensions | prose | 31,257 | 256.5 | 230.0 | 121.9 | 337.5 | 313.7 | 92.6 |
+| jotdown (no tree) | prose | 31,069 | 259.1 | 235.5 | 119.9 | 299.5 | 287.5 | 103.7 |
+| Carve 0.2 | lists-tables | 20,332 | 296.0 | 258.0 | 68.7 | 395.8 | 356.6 | 51.4 |
+| Carve 0.2, no resolve | lists-tables | 20,332 | 234.9 | 209.9 | 86.6 | 410.0 | 346.2 | 49.6 |
+| Carve 0.1 | lists-tables | 20,332 | 619.8 | 555.1 | 32.8 | 770.0 | 704.0 | 26.4 |
+| pulldown-cmark (no tree) | lists-tables | 20,513 | 95.4 | 84.1 | 214.9 | 97.9 | 91.9 | 209.5 |
+| comrak | lists-tables | 20,513 | 181.1 | 172.3 | 113.3 | 236.8 | 218.9 | 86.6 |
+| comrak + extensions | lists-tables | 20,513 | 231.7 | 215.6 | 88.5 | 334.3 | 289.2 | 61.4 |
+| jotdown (no tree) | lists-tables | 20,420 | 232.4 | 218.2 | 87.9 | 267.7 | 260.2 | 76.3 |
+| Carve 0.2 | reference-heavy | 20,617 | 275.2 | 259.8 | 74.9 | 433.2 | 375.4 | 47.6 |
+| Carve 0.2, no resolve | reference-heavy | 20,617 | 249.9 | 185.9 | 82.5 | 460.3 | 385.4 | 44.8 |
+| Carve 0.1 | reference-heavy | 20,617 | 2,222.0 | 2,028.6 | 9.3 | 2,981.1 | 2,461.1 | 6.9 |
+| pulldown-cmark (no tree) | reference-heavy | 20,737 | 110.6 | 94.1 | 187.5 | 109.4 | 105.8 | 189.6 |
+| comrak | reference-heavy | 20,737 | 199.2 | 183.8 | 104.1 | 267.2 | 227.3 | 77.6 |
+| comrak + extensions | reference-heavy | 20,737 | 253.4 | 231.0 | 81.8 | 378.2 | 313.3 | 54.8 |
+| jotdown (no tree) | reference-heavy | 20,617 | 210.4 | 183.0 | 98.0 | 271.3 | 210.2 | 76.0 |
+| Carve 0.2 | 1mb | 1,095,785 | 44,541.0 | 29,842.3 | 24.6 | 73,269.3 | 46,460.0 | 15.0 |
+| Carve 0.2, no resolve | 1mb | 1,095,785 | 20,357.0 | 16,175.2 | 53.8 | 67,544.9 | 51,183.4 | 16.2 |
+| Carve 0.1 | 1mb | 1,095,785 | 437,547.7 | 404,913.4 | 2.5 | 548,242.4 | 494,404.9 | 2.0 |
+| pulldown-cmark (no tree) | 1mb | 1,105,586 | 8,008.8 | 7,046.2 | 138.0 | 8,046.7 | 7,059.8 | 137.4 |
+| comrak | 1mb | 1,105,586 | 21,428.9 | 13,694.2 | 51.6 | 31,150.5 | 22,923.2 | 35.5 |
+| comrak + extensions | 1mb | 1,105,586 | 34,553.7 | 25,239.6 | 32.0 | 43,344.6 | 33,968.8 | 25.5 |
+| jotdown (no tree) | 1mb | 1,096,577 | 16,748.4 | 14,935.8 | 65.5 | 18,712.8 | 17,152.7 | 58.6 |
 ### PHP, JIT off
 
-Runtime: PHP 8.5.13, JIT off. Load average (1, 5, 15 min) at start 3.15, 3.44, 3.3, at end 2.66, 3.29, 3.27.
+Runtime: PHP 8.5.13, JIT off. Load average (1, 5, 15 min) at start 8.11, 10.46, 14.45, at end 9.25, 10.95, 13.8.
 
 | Engine | Document | Bytes | Parse median µs | Parse min µs | Parse MB/s | HTML median µs | HTML min µs | HTML MB/s |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
-| Carve 0.2 | commonmark-core | 49,732 | 20,837.2 | 17,327.5 | 2.4 | 26,260.1 | 21,597.4 | 1.9 |
-| Carve 0.1 | commonmark-core | 49,732 | 137,163.0 | 129,589.7 | 0.4 | 171,573.3 | 156,072.1 | 0.3 |
-| league/commonmark GFM | commonmark-core | 50,332 | 35,366.5 | 32,963.6 | 1.4 | 41,186.8 | 39,709.1 | 1.2 |
-| php-collective/djot | commonmark-core | 49,732 | 17,718.4 | 14,477.1 | 2.8 | 17,389.4 | 15,422.2 | 2.9 |
-| Carve 0.2 | prose | 31,069 | 3,937.6 | 3,505.4 | 7.9 | 4,534.9 | 4,393.6 | 6.9 |
-| Carve 0.1 | prose | 31,069 | 6,422.1 | 5,811.7 | 4.8 | 10,723.2 | 10,318.3 | 2.9 |
-| league/commonmark GFM | prose | 31,257 | 6,978.6 | 6,643.5 | 4.5 | 8,453.3 | 7,977.4 | 3.7 |
-| php-collective/djot | prose | 31,069 | 3,757.5 | 3,444.3 | 8.3 | 5,348.0 | 4,722.9 | 5.8 |
-| Carve 0.2 | lists-tables | 20,332 | 3,859.6 | 3,292.3 | 5.3 | 4,524.9 | 4,053.5 | 4.5 |
-| Carve 0.1 | lists-tables | 20,332 | 15,481.3 | 14,658.2 | 1.3 | 20,262.4 | 19,092.0 | 1.0 |
-| league/commonmark GFM | lists-tables | 20,513 | 7,316.8 | 6,788.3 | 2.8 | 8,706.9 | 8,123.5 | 2.4 |
-| php-collective/djot | lists-tables | 20,420 | 3,613.7 | 3,492.4 | 5.7 | 5,012.8 | 4,726.9 | 4.1 |
-| Carve 0.2 | reference-heavy | 20,617 | 2,703.5 | 2,438.5 | 7.6 | 3,322.4 | 3,288.4 | 6.2 |
-| Carve 0.1 | reference-heavy | 20,617 | 10,847.2 | 10,551.0 | 1.9 | 14,389.2 | 13,173.4 | 1.4 |
-| league/commonmark GFM | reference-heavy | 20,737 | 5,575.7 | 5,146.5 | 3.7 | 6,147.7 | 5,884.3 | 3.4 |
-| php-collective/djot | reference-heavy | 20,617 | 2,806.5 | 2,555.9 | 7.3 | 3,605.8 | 3,142.6 | 5.7 |
-| Carve 0.2 | 1mb | 1,095,785 | 309,045.6 | 286,047.9 | 3.5 | 462,539.3 | 427,655.3 | 2.4 |
-| Carve 0.1 | 1mb | 1,095,785 | 1,956,497.1 | 1,859,639.8 | 0.6 | 3,015,125.8 | 2,839,269.0 | 0.4 |
-| league/commonmark GFM | 1mb | 1,105,586 | 522,318.3 | 496,783.1 | 2.1 | 678,746.6 | 652,092.2 | 1.6 |
-| php-collective/djot | 1mb | 1,096,577 | 220,069.3 | 194,301.0 | 5.0 | 291,963.6 | 271,220.2 | 3.8 |
+| Carve 0.2 | commonmark-core | 49,732 | 29,421.2 | 24,476.6 | 1.7 | 37,132.0 | 34,424.7 | 1.3 |
+| Carve 0.1 | commonmark-core | 49,732 | 238,375.8 | 145,525.1 | 0.2 | 337,456.8 | 207,295.1 | 0.1 |
+| league/commonmark GFM | commonmark-core | 50,332 | 43,243.9 | 35,886.1 | 1.2 | 48,960.2 | 48,009.9 | 1.0 |
+| php-collective/djot | commonmark-core | 49,732 | 21,551.3 | 20,405.7 | 2.3 | 27,482.2 | 23,937.6 | 1.8 |
+| Carve 0.2 | prose | 31,069 | 5,958.3 | 4,522.0 | 5.2 | 6,500.9 | 5,615.2 | 4.8 |
+| Carve 0.1 | prose | 31,069 | 12,131.0 | 7,545.6 | 2.6 | 21,381.9 | 11,665.2 | 1.5 |
+| league/commonmark GFM | prose | 31,257 | 8,527.2 | 8,195.2 | 3.7 | 11,307.5 | 9,562.1 | 2.8 |
+| php-collective/djot | prose | 31,069 | 5,036.0 | 4,691.0 | 6.2 | 6,352.2 | 5,557.6 | 4.9 |
+| Carve 0.2 | lists-tables | 20,332 | 5,267.5 | 4,909.1 | 3.9 | 6,565.3 | 5,945.4 | 3.1 |
+| Carve 0.1 | lists-tables | 20,332 | 25,108.5 | 18,040.2 | 0.8 | 32,470.5 | 21,414.8 | 0.6 |
+| league/commonmark GFM | lists-tables | 20,513 | 9,459.0 | 7,873.0 | 2.2 | 10,572.2 | 10,416.2 | 1.9 |
+| php-collective/djot | lists-tables | 20,420 | 5,209.0 | 4,907.9 | 3.9 | 7,165.7 | 6,508.7 | 2.8 |
+| Carve 0.2 | reference-heavy | 20,617 | 3,981.2 | 3,709.7 | 5.2 | 5,424.4 | 4,348.9 | 3.8 |
+| Carve 0.1 | reference-heavy | 20,617 | 21,947.1 | 11,205.4 | 0.9 | 23,413.5 | 16,368.1 | 0.9 |
+| league/commonmark GFM | reference-heavy | 20,737 | 6,784.4 | 6,170.3 | 3.1 | 7,972.0 | 6,984.2 | 2.6 |
+| php-collective/djot | reference-heavy | 20,617 | 3,985.6 | 3,707.7 | 5.2 | 5,580.8 | 4,931.6 | 3.7 |
+| Carve 0.2 | 1mb | 1,095,785 | 374,722.3 | 306,556.2 | 2.9 | 638,776.5 | 517,038.2 | 1.7 |
+| Carve 0.1 | 1mb | 1,095,785 | 2,828,133.6 | 2,440,486.2 | 0.4 | 6,011,619.9 | 3,425,429.5 | 0.2 |
+| league/commonmark GFM | 1mb | 1,105,586 | 623,487.0 | 599,132.1 | 1.8 | 935,549.0 | 742,168.4 | 1.2 |
+| php-collective/djot | 1mb | 1,096,577 | 352,804.5 | 283,094.6 | 3.1 | 595,763.1 | 461,268.9 | 1.8 |
 ### PHP, opcache.jit=tracing
 
-Runtime: PHP 8.5.13, JIT tracing. Load average (1, 5, 15 min) at start 2.66, 3.29, 3.27, at end 2.68, 3.11, 3.21.
+Runtime: PHP 8.5.13, JIT tracing. Load average (1, 5, 15 min) at start 9.25, 10.95, 13.8, at end 8.34, 9.41, 12.61.
 
 | Engine | Document | Bytes | Parse median µs | Parse min µs | Parse MB/s | HTML median µs | HTML min µs | HTML MB/s |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
-| Carve 0.2 | commonmark-core | 49,732 | 16,129.3 | 12,137.4 | 3.1 | 17,291.4 | 13,445.2 | 2.9 |
-| Carve 0.1 | commonmark-core | 49,732 | 116,479.0 | 103,876.5 | 0.4 | 144,221.8 | 138,448.7 | 0.3 |
-| league/commonmark GFM | commonmark-core | 50,332 | 34,488.7 | 32,650.0 | 1.5 | 41,833.9 | 38,430.2 | 1.2 |
-| php-collective/djot | commonmark-core | 49,732 | 17,709.0 | 16,276.1 | 2.8 | 18,076.2 | 16,797.5 | 2.8 |
-| Carve 0.2 | prose | 31,069 | 2,345.9 | 2,094.8 | 13.2 | 3,046.7 | 2,615.3 | 10.2 |
-| Carve 0.1 | prose | 31,069 | 5,263.3 | 4,967.4 | 5.9 | 8,912.3 | 8,749.0 | 3.5 |
-| league/commonmark GFM | prose | 31,257 | 7,336.1 | 6,768.9 | 4.3 | 9,325.5 | 8,405.3 | 3.4 |
-| php-collective/djot | prose | 31,069 | 3,964.3 | 3,885.7 | 7.8 | 5,014.0 | 4,681.0 | 6.2 |
-| Carve 0.2 | lists-tables | 20,332 | 2,490.6 | 2,202.7 | 8.2 | 3,259.0 | 2,868.5 | 6.2 |
-| Carve 0.1 | lists-tables | 20,332 | 12,952.8 | 12,562.7 | 1.6 | 17,574.1 | 17,180.7 | 1.2 |
-| league/commonmark GFM | lists-tables | 20,513 | 7,110.9 | 6,721.0 | 2.9 | 8,798.9 | 8,287.9 | 2.3 |
-| php-collective/djot | lists-tables | 20,420 | 3,887.2 | 3,352.8 | 5.3 | 4,987.0 | 4,337.1 | 4.1 |
-| Carve 0.2 | reference-heavy | 20,617 | 2,014.0 | 1,789.5 | 10.2 | 2,496.8 | 2,163.7 | 8.3 |
-| Carve 0.1 | reference-heavy | 20,617 | 8,373.6 | 8,177.8 | 2.5 | 11,671.8 | 11,037.3 | 1.8 |
-| league/commonmark GFM | reference-heavy | 20,737 | 5,380.2 | 5,303.5 | 3.9 | 6,273.4 | 6,024.3 | 3.3 |
-| php-collective/djot | reference-heavy | 20,617 | 3,026.3 | 2,719.7 | 6.8 | 3,806.6 | 3,542.1 | 5.4 |
-| Carve 0.2 | 1mb | 1,095,785 | 224,870.9 | 218,178.0 | 4.9 | 380,120.3 | 327,961.6 | 2.9 |
-| Carve 0.1 | 1mb | 1,095,785 | 1,592,629.6 | 1,497,945.5 | 0.7 | 2,611,216.8 | 2,520,980.1 | 0.4 |
-| league/commonmark GFM | 1mb | 1,105,586 | 528,722.4 | 502,975.5 | 2.1 | 678,976.8 | 645,267.5 | 1.6 |
-| php-collective/djot | 1mb | 1,096,577 | 215,882.8 | 205,797.8 | 5.1 | 288,465.0 | 268,862.8 | 3.8 |
+| Carve 0.2 | commonmark-core | 49,732 | 26,296.0 | 17,140.6 | 1.9 | 33,205.0 | 28,215.1 | 1.5 |
+| Carve 0.1 | commonmark-core | 49,732 | 146,533.6 | 122,742.9 | 0.3 | 177,612.5 | 161,281.3 | 0.3 |
+| league/commonmark GFM | commonmark-core | 50,332 | 43,094.9 | 34,981.8 | 1.2 | 51,786.8 | 43,166.7 | 1.0 |
+| php-collective/djot | commonmark-core | 49,732 | 22,826.3 | 18,372.6 | 2.2 | 29,180.8 | 25,660.2 | 1.7 |
+| Carve 0.2 | prose | 31,069 | 4,603.4 | 2,691.5 | 6.7 | 3,934.8 | 3,643.8 | 7.9 |
+| Carve 0.1 | prose | 31,069 | 6,197.8 | 4,881.3 | 5.0 | 11,897.8 | 9,848.0 | 2.6 |
+| league/commonmark GFM | prose | 31,257 | 8,906.1 | 7,686.3 | 3.5 | 10,383.2 | 9,043.4 | 3.0 |
+| php-collective/djot | prose | 31,069 | 5,809.1 | 4,286.2 | 5.3 | 7,197.8 | 5,466.9 | 4.3 |
+| Carve 0.2 | lists-tables | 20,332 | 7,232.9 | 3,591.0 | 2.8 | 10,088.1 | 3,734.4 | 2.0 |
+| Carve 0.1 | lists-tables | 20,332 | 16,110.8 | 13,770.4 | 1.3 | 21,343.0 | 20,338.2 | 1.0 |
+| league/commonmark GFM | lists-tables | 20,513 | 9,738.8 | 7,455.8 | 2.1 | 12,055.9 | 9,061.4 | 1.7 |
+| php-collective/djot | lists-tables | 20,420 | 5,815.7 | 4,816.6 | 3.5 | 8,475.6 | 6,148.8 | 2.4 |
+| Carve 0.2 | reference-heavy | 20,617 | 3,857.6 | 2,647.0 | 5.3 | 3,597.2 | 2,868.2 | 5.7 |
+| Carve 0.1 | reference-heavy | 20,617 | 10,789.5 | 9,401.2 | 1.9 | 15,247.9 | 13,538.6 | 1.4 |
+| league/commonmark GFM | reference-heavy | 20,737 | 7,179.5 | 6,350.0 | 2.9 | 9,615.2 | 7,761.6 | 2.2 |
+| php-collective/djot | reference-heavy | 20,617 | 5,646.4 | 3,904.0 | 3.7 | 5,898.2 | 5,060.1 | 3.5 |
+| Carve 0.2 | 1mb | 1,095,785 | 312,887.8 | 244,382.1 | 3.5 | 537,429.4 | 426,318.4 | 2.0 |
+| Carve 0.1 | 1mb | 1,095,785 | 2,197,019.0 | 1,900,995.1 | 0.5 | 3,658,671.8 | 3,382,129.5 | 0.3 |
+| league/commonmark GFM | 1mb | 1,105,586 | 667,831.9 | 575,386.4 | 1.7 | 988,280.6 | 801,657.3 | 1.1 |
+| php-collective/djot | 1mb | 1,096,577 | 369,887.7 | 323,913.1 | 3.0 | 622,401.3 | 534,837.7 | 1.8 |
 
 ## Engines
 
-- JavaScript: Carve 0.2 0.2 (next2, dist/index.js), Carve 0.1 0.1.17, markdown-it (token list) 15.0.0, commonmark.js 0.31.2, djot.js 0.3.2
-- Rust: Carve 0.2 0.2 (carve-lang next2), Carve 0.2, no resolve 0.2 (carve-lang next2), Carve 0.1 carve-lang 0.1.14, pulldown-cmark (no tree) 0.13.4, comrak 0.54.0, comrak + extensions 0.54.0, jotdown (no tree) 0.10.0
-- PHP, JIT off: Carve 0.2 0.2 (next2, MarkupCarve\Carve\Carve), Carve 0.1 carve-php 0.1.18, league/commonmark GFM 2.10.7, php-collective/djot dev-master
-- PHP, opcache.jit=tracing: Carve 0.2 0.2 (next2, MarkupCarve\Carve\Carve), Carve 0.1 carve-php 0.1.18, league/commonmark GFM 2.10.7, php-collective/djot dev-master
+- JavaScript: Carve 0.2 0.2 (next2, dist/index.js), Carve 0.1 0.1.17, markdown-it (token list) 15.0.3, commonmark.js 0.31.2, djot.js 0.3.2, djot.js main (unreleased) main fd0c3af
+- Rust: Carve 0.2 0.2 (carve-lang next2), Carve 0.2, no resolve 0.2 (carve-lang next2), Carve 0.1 carve-lang 0.1.14, pulldown-cmark (no tree) 0.13.6, comrak 1.2.0, comrak + extensions 1.2.0, jotdown (no tree) 0.10.0
+- PHP, JIT off: Carve 0.2 0.2 (next2, MarkupCarve\Carve\Carve), Carve 0.1 carve-php 0.1.18, league/commonmark GFM 2.10.7, php-collective/djot 0.1.36
+- PHP, opcache.jit=tracing: Carve 0.2 0.2 (next2, MarkupCarve\Carve\Carve), Carve 0.1 carve-php 0.1.18, league/commonmark GFM 2.10.7, php-collective/djot 0.1.36

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// PHP lane: Carve 0.2, Carve 0.1 on its tree route, and the Markdown and Djot peers, parse and parse plus HTML.
+// PHP lane: parse, parse plus HTML, and the default call for both Carve versions.
 //   php -n ... engines/php/bench.php DOCS_DIR OUT_FILE [ROUNDS] [SAMPLE_MS]
 // Carve 0.1 and 0.2 share the MarkupCarve\Carve namespace, so they cannot load in one process: with
 // CARVE_BENCH_PHP_PART=01 this measures Carve 0.1 alone (engines/php01), and scripts/run.mjs merges the two parts.
@@ -25,7 +25,7 @@ const ELEMENTS = [
 ];
 
 /**
- * @return array<int, array{id: string, label: string, version: string, lang: string, parse: \Closure, html: \Closure}>
+ * @return array<int, array<string, mixed>>
  */
 function engines(bool $part01): array
 {
@@ -37,7 +37,8 @@ function engines(bool $part01): array
             // the source to the renderer; render() of a tree alone has no source to borrow from.
             ['id' => 'carve01', 'label' => 'Carve 0.1', 'version' => 'carve-php ' . json_decode((string)file_get_contents(__DIR__ . '/../../pins.json'), true)['carve-php-0.1']['ref'], 'lang' => 'crv',
                 'parse' => static fn (string $s): mixed => $carve01->parse($s),
-                'html' => static fn (string $s): string => $carve01->render($carve01->parse($s))],
+                'html' => static fn (string $s): string => $carve01->render($carve01->parse($s)),
+                'default' => static fn (string $s): string => $carve01->convert($s)],
         ];
     }
     $gfm = new GithubFlavoredMarkdownConverter();
@@ -49,7 +50,8 @@ function engines(bool $part01): array
         ['id' => 'carve02', 'label' => 'Carve 0.2', 'version' => '0.2 (next2, MarkupCarve\\Carve\\Carve)', 'lang' => 'crv',
             'parse' => static fn (string $s): mixed => Carve::parse($s),
             // Non-empty options (the default extension list) skip the CoreLayout shortcut toHtml takes without them.
-            'html' => static fn (string $s): string => Carve::toHtml($s, ['extensions' => []])],
+            'html' => static fn (string $s): string => Carve::toHtml($s, ['extensions' => []]),
+            'default' => static fn (string $s): string => Carve::toHtml($s)],
         ['id' => 'league-gfm', 'label' => 'league/commonmark GFM', 'version' => $installed('league/commonmark'), 'lang' => 'md',
             'parse' => static fn (string $s): mixed => $gfmParser->parse($s),
             'html' => static fn (string $s): string => $gfm->convert($s)->getContent()],
@@ -158,8 +160,8 @@ function measureCells(array $engines, array $names, string $dir, int $rounds, in
     foreach ($names as $name) {
         foreach ($engines as $engine) {
             $src = (string)file_get_contents("$dir/$name.{$engine['lang']}");
-            foreach (['parse', 'html'] as $phase) {
-                $cells[] = ['engine' => $engine['id'], 'document' => $name, 'phase' => $phase, 'fn' => $engine[$phase], 'src' => $src, 'samples' => []];
+            foreach (isset($engine['default']) ? ['parse', 'html', 'default'] : ['parse', 'html'] as $phase) {
+                $cells[] = ['engine' => $engine['id'], 'document' => $name, 'phase' => $phase, 'fn' => $engine[$phase], 'html' => $engine['html'], 'src' => $src, 'samples' => []];
             }
         }
     }
@@ -178,6 +180,7 @@ function measureCells(array $engines, array $names, string $dir, int $rounds, in
     return array_map(static fn (array $c): array => [
         'engine' => $c['engine'], 'document' => $c['document'], 'phase' => $c['phase'], 'bytes' => strlen($c['src']),
         'medianUs' => median($c['samples']), 'minUs' => min($c['samples']), 'samplesUs' => $c['samples'],
+        ...($c['phase'] === 'default' ? ['identicalToTreeRoute' => ($c['fn'])($c['src']) === ($c['html'])($c['src'])] : []),
     ], $cells);
 }
 

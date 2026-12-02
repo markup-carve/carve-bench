@@ -32,7 +32,9 @@ function cellsOf(engines, names, source) {
   for (const name of names) {
     for (const engine of engines) {
       const src = source(name, engine.lang)
-      for (const phase of PHASES) cells.push({ engine, name, phase, src, fn: engine[phase], samples: [] })
+      for (const phase of engine.default ? [...PHASES, 'default'] : PHASES) {
+        cells.push({ engine, name, phase, src, fn: engine[phase], samples: [] })
+      }
     }
   }
   return cells
@@ -58,6 +60,7 @@ export function measure({ engines, names, source, rounds, sampleMs }) {
     cells: cells.map(({ engine, name, phase, src, samples }) => ({
       engine: engine.id, document: name, phase, bytes: Buffer.byteLength(src),
       medianUs: median(samples), minUs: Math.min(...samples), samplesUs: samples,
+      ...(phase === 'default' ? { identicalToTreeRoute: engine.default(src) === engine.html(src) } : {}),
     })),
     sink,
   }
