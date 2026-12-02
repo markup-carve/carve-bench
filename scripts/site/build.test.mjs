@@ -34,6 +34,7 @@ test('default-call cells and byte flags reach site evidence', () => {
   const dir = join(copy, 'results')
   cpSync(resolve(root, 'results'), dir, { recursive: true })
   for (const lane of loadLanes(dir)) {
+    lane.data.cells = lane.data.cells.filter((cell) => cell.phase !== 'default')
     lane.data.cells.push(...lane.data.cells.filter((cell) => cell.phase === 'html' && ['carve02', 'carve01'].includes(cell.engine))
       .map((cell) => ({ ...cell, phase: 'default', identicalToTreeRoute: cell.engine === 'carve02' })))
     writeFileSync(join(dir, `${lane.id}.json`), JSON.stringify(lane.data))
