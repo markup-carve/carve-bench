@@ -9,10 +9,10 @@ import { ratio, summary } from './report.mjs'
 const counts = { p: 10, li: 4, 'h1-h6': 2, a: 3, 'td/th': 0, code: 1 }
 
 function lane(id, title, carve01Us) {
-  const cells = ['parse', 'html'].flatMap((phase) => [
-    { engine: 'carve02', document: 'doc', phase, bytes: 1000, medianUs: 100, minUs: 90 },
-    { engine: 'carve01', document: 'doc', phase, bytes: 1000, medianUs: carve01Us, minUs: carve01Us },
-    { engine: 'peer', document: 'doc', phase, bytes: 1200, medianUs: 50, minUs: 45 },
+  const cells = ['parse', 'html', 'default'].flatMap((phase) => [
+    { engine: 'carve02', document: 'doc', phase, bytes: 1000, medianUs: 100, minUs: 90, ...(phase === 'default' ? { identicalToTreeRoute: true } : {}) },
+    { engine: 'carve01', document: 'doc', phase, bytes: 1000, medianUs: carve01Us, minUs: carve01Us, ...(phase === 'default' ? { identicalToTreeRoute: false } : {}) },
+    ...(phase === 'default' ? [] : [{ engine: 'peer', document: 'doc', phase, bytes: 1200, medianUs: 50, minUs: 45 }]),
   ])
   return {
     id, title,
@@ -38,6 +38,15 @@ test('the summary says when 0.1 and 0.2 do not agree, and gives the load', () =>
   assert.match(text, /\*\*does not agree\*\* \(largest difference 20\.0%\)/)
   assert.match(text, /Load average at start/)
   assert.match(text, /\| Peer \| 24\.0 \|/)
+})
+
+test('the default-call section reports ratios, calls and byte identity', () => {
+  const text = summary([lane('js', 'JavaScript', 250)], env)
+  const section = text.split('### Default call: Carve 0.2 against Carve 0.1, shortcuts on')[1].split('### Element counts')[0]
+  assert.match(section, /\| JavaScript \| 2\.50x \|/)
+  assert.match(section, /Carve 0\.2 `render\(src\)`; Carve 0\.1 `carveToHtml\(src\)`/)
+  assert.match(section, /\| JavaScript \| Carve 0\.2 \| true \|/)
+  assert.match(section, /\| JavaScript \| Carve 0\.1 \| false \|/)
 })
 
 test('every chart labels its bars and draws Carve 0.2 in the accent slot', () => {

@@ -11,7 +11,7 @@ export const LANES = [
   { id: 'php-jit-off', title: 'PHP, JIT off' },
   { id: 'php-jit-tracing', title: 'PHP, opcache.jit=tracing' },
 ]
-export const PHASE_TITLE = { parse: 'parse to tree', html: 'parse plus HTML' }
+export const PHASE_TITLE = { parse: 'parse to tree', html: 'parse plus HTML', default: 'default call' }
 const ELEMENTS = ['p', 'li', 'h1-h6', 'a', 'td/th', 'code']
 
 export function loadLanes(dir) {
@@ -44,6 +44,36 @@ function ratioTable(lanes) {
   const rows = lanes.flatMap((lane) => ['parse', 'html'].map((phase) =>
     `| ${lane.title} | ${PHASE_TITLE[phase]} | ${docs.map((d) => `${fmt(ratio(lane, d, phase), 2)}x`).join(' | ')} |`))
   return ['| Lane | Measure | ' + docs.join(' | ') + ' |', `|---|---|${docs.map(() => '--:').join('|')}|`, ...rows].join('\n')
+}
+
+function defaultCallTable(lanes) {
+  const docs = names(lanes[0])
+  const rows = lanes.map((lane) => `| ${lane.title} | ${docs.map((d) => `${fmt(ratio(lane, d, 'default'), 2)}x`).join(' | ')} |`)
+  return ['| Lane | ' + docs.join(' | ') + ' |', `|---|${docs.map(() => '--:').join('|')}|`, ...rows].join('\n')
+}
+
+function defaultCallFlags(lanes) {
+  const docs = names(lanes[0])
+  const rows = lanes.flatMap((lane) => ['carve02', 'carve01'].map((engine) =>
+    `| ${lane.title} | ${engine === 'carve02' ? 'Carve 0.2' : 'Carve 0.1'} | ${docs.map((d) => cell(lane, engine, d, 'default').identicalToTreeRoute).join(' | ')} |`))
+  return ['| Lane | Engine | ' + docs.join(' | ') + ' |', `|---|---|${docs.map(() => '--:').join('|')}|`, ...rows].join('\n')
+}
+
+function defaultCallSection(lanes) {
+  const calls = {
+    js: ['`render(src)`', '`carveToHtml(src)`'],
+    rust: ['`carve::render(src, &carve::Options::default())`', '`carve01::to_html(src)`'],
+    'php-jit-off': ['`Carve::toHtml($s)`', '`CarveConverter::convert($s)`'],
+    'php-jit-tracing': ['`Carve::toHtml($s)`', '`CarveConverter::convert($s)`'],
+  }
+  return [
+    '### Default call: Carve 0.2 against Carve 0.1, shortcuts on',
+    'Speed ratio of the medians (0.1 time / 0.2 time; above 1x means 0.2 is faster).',
+    defaultCallTable(lanes),
+    ...lanes.map((lane) => `${lane.title}: Carve 0.2 ${calls[lane.id][0]}; Carve 0.1 ${calls[lane.id][1]}.`),
+    'Byte-identical to the same version\'s tree-route HTML:',
+    defaultCallFlags(lanes),
+  ].join('\n\n')
 }
 
 function agreement(row) {
@@ -90,6 +120,7 @@ export function summary(lanes, env) {
     '### Parse plus HTML, normal path', ...lanes.map((lane) => throughputTable(lane, 'html')),
     '### Parse to tree', ...lanes.map((lane) => throughputTable(lane, 'parse')),
     '### Carve 0.2 against Carve 0.1 (speed ratio of the medians, above 1x means 0.2 is faster)', ratioTable(lanes),
+    ...(lanes.every((lane) => names(lane).every((d) => ['carve02', 'carve01'].every((e) => cell(lane, e, d, 'default')))) ? [defaultCallSection(lanes)] : []),
     '### Element counts of the 0.1 and the 0.2 HTML of the `.crv` documents', ...lanes.filter((l) => l.id !== 'php-jit-tracing').map(verifyTable),
   ]
   return parts.join('\n\n')

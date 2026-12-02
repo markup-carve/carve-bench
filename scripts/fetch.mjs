@@ -36,3 +36,9 @@ run('npm', ['ci', '--no-audit', '--no-fund', '--silent'], join(ENGINES, 'carve-j
 const js01 = join(ENGINES, 'carve-js-0.1')
 run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], js01)
 run('npx', ['tsc', '-p', 'tsconfig.json'], js01)
+// djot.js main is unreleased (npm still has 0.3.2); tsc builds its ES module entry, lib/index.js.
+const djotMain = join(ENGINES, 'djot.js-main')
+run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], djotMain)
+run('npx', ['tsc'], djotMain)
+// npm ci rewrites the yarn.lock djot.js also keeps; restore it so the next fetch sees a clean checkout.
+run('git', ['checkout', '--quiet', '--', 'yarn.lock'], djotMain)

@@ -1,4 +1,4 @@
-// JavaScript lane: Carve 0.2, Carve 0.1 on its tree route, and the Markdown and Djot peers, parse and parse plus HTML.
+// JavaScript lane: parse, parse plus HTML, and the default call for both Carve versions.
 //   node engines/js/bench.mjs --docs DIR --out FILE [--rounds 15] [--sample-ms 200]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import * as djot from '@djot/djot'
 const ROOT = join(import.meta.dirname, '../..')
 const CARVE_JS = join(ROOT, '.engines/carve-js')
 const CARVE_JS_01 = join(ROOT, '.engines/carve-js-0.1')
+const DJOT_MAIN = join(ROOT, '.engines/djot.js-main')
 
 function option(name, fallback) {
   const at = process.argv.indexOf(`--${name}`)
@@ -22,6 +23,8 @@ function packageVersion(dir) {
 
 const v2 = await import(pathToFileURL(join(CARVE_JS, 'dist/index.js')).href)
 const v1 = await import(pathToFileURL(join(CARVE_JS_01, 'dist/index.js')).href)
+const djotMainModule = await import(pathToFileURL(join(DJOT_MAIN, 'lib/index.js')).href)
+const djotMain = djotMainModule.parse ? djotMainModule : djotMainModule.default
 const v1Fast = await import(pathToFileURL(join(CARVE_JS_01, 'dist/fast-html.js')).href)
 const pins = JSON.parse(readFileSync(join(ROOT, 'pins.json'), 'utf8'))
 
@@ -38,14 +41,16 @@ function engines() {
   return [
     { id: 'carve02', label: 'Carve 0.2', version: '0.2 (next2, dist/index.js)', commit, lang: 'crv',
       // An options object, even empty, skips the denseListHtml and fastCoreHtml shortcuts render(src) takes without one.
-      parse: (src) => v2.parse(src), html: (src) => v2.render(src, {}) },
-    { id: 'carve01', label: 'Carve 0.1', version: packageVersion(CARVE_JS_01), commit: pins['carve-js-0.1'].commit, lang: 'crv', parse: v1Tree, html: v1Html },
+      parse: (src) => v2.parse(src), html: (src) => v2.render(src, {}), default: (src) => v2.render(src) },
+    { id: 'carve01', label: 'Carve 0.1', version: packageVersion(CARVE_JS_01), commit: pins['carve-js-0.1'].commit, lang: 'crv', parse: v1Tree, html: v1Html, default: (src) => v1.carveToHtml(src) },
     { id: 'markdown-it', label: 'markdown-it (token list)', version: nm('markdown-it'), lang: 'md',
       parse: (src) => md.parse(src, {}), html: (src) => md.render(src) },
     { id: 'commonmark.js', label: 'commonmark.js', version: nm('commonmark'), lang: 'md',
       parse: (src) => cmParser.parse(src), html: (src) => cmRenderer.render(cmParser.parse(src)) },
     { id: 'djot.js', label: 'djot.js', version: nm('@djot/djot'), lang: 'dj',
       parse: (src) => djot.parse(src), html: (src) => djot.renderHTML(djot.parse(src)) },
+    { id: 'djot.js-main', label: 'djot.js main (unreleased)', version: `main ${pins['djot.js-main'].commit.slice(0, 7)}`, commit: pins['djot.js-main'].commit, lang: 'dj',
+      parse: (src) => djotMain.parse(src), html: (src) => djotMain.renderHTML(djotMain.parse(src)) },
   ]
 }
 

@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
 import { build, collect } from './build.mjs'
+import { loadLanes, summary } from '../report.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 
@@ -26,6 +27,26 @@ test('a results report that disagrees with the lane files stops the build', () =
   const report = join(copy, 'results/RESULTS.md')
   writeFileSync(report, readFileSync(report, 'utf8').replace(/\| Carve 0\.2 \| [\d.,]+ \|/, '| Carve 0.2 | 99999.9 |'))
   assert.throws(() => collect(copy), /RESULTS\.md is not what the lane files give/)
+})
+
+test('default-call cells and byte flags reach site evidence', () => {
+  const copy = mkdtempSync(join(tmpdir(), 'bench-site-'))
+  const dir = join(copy, 'results')
+  cpSync(resolve(root, 'results'), dir, { recursive: true })
+  for (const lane of loadLanes(dir)) {
+    lane.data.cells.push(...lane.data.cells.filter((cell) => cell.phase === 'html' && ['carve02', 'carve01'].includes(cell.engine))
+      .map((cell) => ({ ...cell, phase: 'default', identicalToTreeRoute: cell.engine === 'carve02' })))
+    writeFileSync(join(dir, `${lane.id}.json`), JSON.stringify(lane.data))
+  }
+  const environment = JSON.parse(readFileSync(join(dir, 'environment.json'), 'utf8'))
+  writeFileSync(join(dir, 'RESULTS.md'), summary(loadLanes(dir), environment))
+  const { lanes, evidence } = collect(copy)
+  for (const [index, lane] of evidence.lanes.entries()) {
+    const parseOnly = lanes[index].data.cells.filter((cell) => cell.phase === 'html' && cell.engine.endsWith('-parse-only')).length
+    assert.equal(lane.rows.length, lanes[index].data.cells.length - parseOnly)
+    assert.ok(lane.rows.filter((row) => row.phase === 'default' && row.engine === 'carve02').every((row) => row.identicalToTreeRoute === true))
+    assert.ok(lane.rows.filter((row) => row.phase === 'default' && row.engine === 'carve01').every((row) => row.identicalToTreeRoute === false))
+  }
 })
 
 test('without a 0.1 checkout the archive link still resolves', async () => {

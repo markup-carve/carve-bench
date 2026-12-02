@@ -1,9 +1,9 @@
-# carve-bench: Carve 0.2 on the normal path
+# carve-bench: Carve 0.2 and Carve 0.1
 
 This branch measures the three Carve 0.2 engines against their Carve 0.1 engines and against the
-peers of their own language. Every engine takes the normal path: parse the source to the full
-tree, then render HTML from that tree. The fast paths of the 0.1 engines, which write HTML without
-building a tree, are not measured anywhere on this branch.
+peers of their own language. The parse and HTML measures use the normal path: parse the source to
+the full tree, then render HTML from that tree. The harness also measures each Carve version's
+default one-call API with its shortcuts enabled.
 
 The numbers below are from a laptop with a desktop session open and no other jobs running (load
 average 2 to 4 on 16 threads, given with the results).
@@ -16,11 +16,12 @@ average 2 to 4 on 16 threads, given with the results).
 | Rust | `carve::parse_resolved_in` (the arena tree the renderer works on) and `carve::render` | `carve::parse`, and `carve::render_html(&carve::parse(src))` of the 0.1 crate | pulldown-cmark, comrak, jotdown |
 | PHP | `Carve::parse` and `Carve::toHtml` | `CarveConverter::parse`, and `render(parse(src))` | league/commonmark (GFM converter), php-collective/djot (`parse`, then `render`) |
 
-Two measures per engine and document: **parse to tree** (source to the tree the engine renders
+Two tree-route measures per engine and document: **parse to tree** (source to the tree the engine renders
 from) and **parse plus HTML**. Each is given in microseconds per document and in MB/s of the
 engine's own input (1 MB = 10^6 bytes). The tables here show MB/s from the median; every median
 and minimum in microseconds is in [`results/RESULTS.md`](results/RESULTS.md), every sample in the
-JSON files next to it.
+JSON files next to it. A third measure compares the Carve 0.2 and 0.1 default calls.
+The committed tables below predate that measure; a new full run will add its numbers.
 
 Documents (see [`documents/SOURCE.md`](documents/SOURCE.md)): the four document triples of carve-js
 `next2`, each in Carve (`.crv`), Markdown (`.md`) and Djot (`.dj`) with the same content, and a
@@ -47,7 +48,7 @@ What follows from it:
 
 - **pulldown-cmark and jotdown are a different kind of program.** They never hold the document.
   Their HTML is written while the source is read, which is what the fast paths of Carve 0.1 did and
-  what this branch leaves out for Carve. Their "parse to tree" number here is the event stream
+  what the default-call measure allows for Carve. Their "parse to tree" number here is the event stream
   collected into a list, so that there is a number at all. Part of their lead over Carve 0.2 in Rust
   (pulldown-cmark 3.7x to 5.8x, jotdown 1.5x to 2.3x) is the tree they do not build; this benchmark cannot say how large that part is. No tree
   also means no formatter, no linter with positions, no round trip and nothing for other tools to
@@ -60,7 +61,7 @@ What follows from it:
   (no attributes, no footnotes, no captions or cross-references; tables only where the engine has
   them on). This benchmark does not try to equalize that; it says so here instead.
 
-## How the fast paths are avoided
+## Tree-route measure
 
 - **JavaScript.** `carveToHtml` first tries `tryFastHtml`, then `tryFastAstDocument` and an internal
   HTML-only parse. The benchmark calls the public `parse`, `resolve` and `renderHtml` instead, none
@@ -76,7 +77,7 @@ What follows from it:
 Carve 0.2 has shortcuts of its own on `main`. Called with a string and no options, carve-js
 `render(src)` first tries `denseListHtml` and `fastCoreHtml`, and carve-php `Carve::toHtml($src)` tries
 `CoreLayout::render`; all three write HTML without a tree. The harnesses pass default options
-explicitly (`render(src, {})`, `toHtml($src, ['extensions' => []])`), which skips them and gives the
+explicitly for the tree-route measure (`render(src, {})`, `toHtml($src, ['extensions' => []])`), which skips them and gives the
 same HTML on all five documents. Without that, `commonmark-core` measured 2.4x (JavaScript) and 13x to
 15x (PHP) faster for parse plus HTML than for parse alone. carve-rs has a `fast_plain` route in
 `carve::render`; it declines all five documents, so the Rust harness is unchanged.
@@ -232,8 +233,8 @@ Measured 2026-12-01T00:04:52.584Z to 2026-12-01T00:12:43.088Z on AMD Ryzen 9 PRO
 - **Context for the large JavaScript ratios.** Carve 0.1's public tree route is much slower than
   its fast path: a spot check on `commonmark-core` gave about 4 ms for `carveToHtml` and 50 to 75
   ms for `parse` plus `renderHtml`. Carve 0.2's normal path is therefore faster than 0.1's tree
-  route but not faster than 0.1's fast path on that document. Fast paths are outside this
-  benchmark; this is a single unrepeated measurement from the earlier run.
+  route but not faster than 0.1's fast path on that document. This is a single unrepeated
+  measurement from the earlier run.
 
 ## Charts
 

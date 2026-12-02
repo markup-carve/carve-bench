@@ -1,4 +1,4 @@
-//! Rust lane: Carve 0.2, Carve 0.1 on its tree route, and the Markdown and Djot peers, parse and parse plus HTML.
+//! Rust lane: parse, parse plus HTML, and the default call for both Carve versions.
 //!   carve-bench-rs DOCS_DIR OUT_FILE [ROUNDS] [SAMPLE_MS]
 use serde_json::{json, Value};
 use std::hint::black_box;
@@ -13,6 +13,7 @@ struct Engine {
     lang: &'static str,
     parse: Run,
     html: Run,
+    default: Option<Run>,
 }
 
 // The tree the renderer works on: parsed and resolved in an arena.
@@ -38,6 +39,10 @@ fn carve01_parse(src: &str) -> usize {
 // The 0.1 normal path. `carve01::to_html` would try `try_layout_html` first.
 fn carve01_html(src: &str) -> usize {
     carve01::render_html(&carve01::parse(src)).expect("parsed tree").len()
+}
+
+fn carve01_default(src: &str) -> usize {
+    carve01::to_html(src).len()
 }
 
 fn pulldown_parse(src: &str) -> usize {
@@ -101,13 +106,13 @@ fn jotdown_html(src: &str) -> usize {
 
 fn engines() -> Vec<Engine> {
     vec![
-        Engine { id: "carve02", label: "Carve 0.2", version: "0.2 (carve-lang next2)", lang: "crv", parse: carve02_parse, html: carve02_html },
-        Engine { id: "carve02-parse-only", label: "Carve 0.2, no resolve", version: "0.2 (carve-lang next2)", lang: "crv", parse: carve02_parse_only, html: carve02_html },
-        Engine { id: "carve01", label: "Carve 0.1", version: "carve-lang 0.1.14", lang: "crv", parse: carve01_parse, html: carve01_html },
-        Engine { id: "pulldown-cmark", label: "pulldown-cmark (no tree)", version: "0.13.4", lang: "md", parse: pulldown_parse, html: pulldown_html },
-        Engine { id: "comrak", label: "comrak", version: "0.54.0", lang: "md", parse: comrak_parse, html: comrak_html },
-        Engine { id: "comrak-ext", label: "comrak + extensions", version: "0.54.0", lang: "md", parse: comrak_ext_parse, html: comrak_ext_html },
-        Engine { id: "jotdown", label: "jotdown (no tree)", version: "0.10.0", lang: "dj", parse: jotdown_parse, html: jotdown_html },
+        Engine { id: "carve02", label: "Carve 0.2", version: "0.2 (carve-lang next2)", lang: "crv", parse: carve02_parse, html: carve02_html, default: Some(carve02_html) },
+        Engine { id: "carve02-parse-only", label: "Carve 0.2, no resolve", version: "0.2 (carve-lang next2)", lang: "crv", parse: carve02_parse_only, html: carve02_html, default: None },
+        Engine { id: "carve01", label: "Carve 0.1", version: "carve-lang 0.1.14", lang: "crv", parse: carve01_parse, html: carve01_html, default: Some(carve01_default) },
+        Engine { id: "pulldown-cmark", label: "pulldown-cmark (no tree)", version: "0.13.6", lang: "md", parse: pulldown_parse, html: pulldown_html, default: None },
+        Engine { id: "comrak", label: "comrak", version: "1.2.0", lang: "md", parse: comrak_parse, html: comrak_html, default: None },
+        Engine { id: "comrak-ext", label: "comrak + extensions", version: "1.2.0", lang: "md", parse: comrak_ext_parse, html: comrak_ext_html, default: None },
+        Engine { id: "jotdown", label: "jotdown (no tree)", version: "0.10.0", lang: "dj", parse: jotdown_parse, html: jotdown_html, default: None },
     ]
 }
 
@@ -211,13 +216,19 @@ fn main() {
     let mut cells = Vec::new();
     for doc in 0..names.len() {
         for engine in 0..all.len() {
-            for phase in ["parse", "html"] {
+            let phases: &[&str] = if all[engine].default.is_some() { &["parse", "html", "default"] } else { &["parse", "html"] };
+            for &phase in phases {
                 cells.push(Cell { engine, doc, phase, samples: Vec::new() });
             }
         }
     }
     let mut sink = 0usize;
-    let run_of = |c: &Cell| if c.phase == "parse" { all[c.engine].parse } else { all[c.engine].html };
+    let run_of = |c: &Cell| match c.phase {
+        "parse" => all[c.engine].parse,
+        "html" => all[c.engine].html,
+        "default" => all[c.engine].default.expect("default call"),
+        _ => unreachable!(),
+    };
     for c in &cells {
         sample(run_of(c), &sources[c.doc][c.engine], min, &mut sink);
     }
@@ -241,12 +252,25 @@ fn main() {
             let _ = d;
             json!({ "name": name, "bytes": { "crv": bytes("crv"), "md": bytes("md"), "dj": bytes("dj") } })
         }).collect::<Vec<_>>(),
-        "cells": cells.iter().map(|c| json!({
-            "engine": all[c.engine].id, "document": names[c.doc], "phase": c.phase,
-            "bytes": sources[c.doc][c.engine].len(),
-            "medianUs": median(&c.samples), "minUs": c.samples.iter().copied().fold(f64::INFINITY, f64::min),
-            "samplesUs": c.samples,
-        })).collect::<Vec<_>>(),
+        "cells": cells.iter().map(|c| {
+            let mut value = json!({
+                "engine": all[c.engine].id, "document": names[c.doc], "phase": c.phase,
+                "bytes": sources[c.doc][c.engine].len(),
+                "medianUs": median(&c.samples), "minUs": c.samples.iter().copied().fold(f64::INFINITY, f64::min),
+                "samplesUs": c.samples,
+            });
+            if c.phase == "default" {
+                let src = &sources[c.doc][c.engine];
+                let identical = match all[c.engine].id {
+                    "carve02" => carve::render(src, &carve::Options::default())
+                        == carve::render_tree(&carve::parse(src).expect("tree"), &carve::Options::default()).expect("tree HTML"),
+                    "carve01" => carve01::to_html(src) == carve01::render_html(&carve01::parse(src)).expect("tree"),
+                    _ => unreachable!(),
+                };
+                value["identicalToTreeRoute"] = json!(identical);
+            }
+            value
+        }).collect::<Vec<_>>(),
         "verify": verify,
         "route": route_proof(),
         "sink": sink,
