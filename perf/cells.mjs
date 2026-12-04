@@ -3,7 +3,7 @@
 //   [--command fmt,import,...] [--doc table,prose,...] [--rounds N] [--work dir] [--no-build]
 // Same setup, drivers, rounds, warmup, sampling, baselines and verdict (gate.mjs) as perf-nightly.yml;
 // only the engine, ops and documents are narrowed. One line per cell, exit 1 on any FAIL, exit 2 when
-// no selected cell can be gated (the baseline lacks the op, as 0.1 lacks fix, ext and include).
+// no selected cell can be gated (for example, when the baseline lacks an operation).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
