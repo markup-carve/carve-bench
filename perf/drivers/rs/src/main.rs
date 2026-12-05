@@ -19,14 +19,14 @@ extern "C" {
 struct NativeCounter {
     _handle: *mut c_void,
     begin: unsafe extern "C" fn(),
-    end: unsafe extern "C" fn(),
+    end: unsafe extern "C" fn() -> u64,
 }
 
 impl NativeCounter {
     fn open() -> Option<Self> {
         let path = CString::new(std::env::var("PERF_COUNT_SO").ok()?).ok()?;
         let handle = unsafe { dlopen(path.as_ptr(), 2) };
-        assert!(!handle.is_null(), "cannot load Callgrind counter");
+        assert!(!handle.is_null(), "cannot load instruction counter");
         let symbol = |name| unsafe { dlsym(handle, name) };
         let begin = symbol(c"count_begin".as_ptr());
         let end = symbol(c"count_end".as_ptr());
@@ -152,14 +152,14 @@ fn main() {
                 match pre {
                     Ok(Ok(())) => {
                         if measure { writeln!(out, "READY").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "G"); }
-                        if measure { if let Some(n) = &native { unsafe { (n.begin)() } } }
+                        if measure { unsafe { (native.as_ref().expect("instruction counter missing").begin)() } }
                         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Vec<u64>, String> {
                             (0..reps).map(|_| { let t = Instant::now(); f(&s)?; Ok(t.elapsed().as_nanos() as u64) }).collect()
                         }));
-                        if measure { if let Some(n) = &native { unsafe { (n.end)() } } }
+                        let instructions = if measure { unsafe { (native.as_ref().unwrap().end)() } } else { 0 };
                         if measure { writeln!(out, "DONE").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "R"); }
                         match done {
-                            Ok(Ok(ns)) => serde_json::json!({ "ns": ns }),
+                            Ok(Ok(ns)) => serde_json::json!({ "ns": ns, "instructions": instructions }),
                             Ok(Err(e)) => serde_json::json!({ "err": e.chars().take(200).collect::<String>() }),
                             Err(_) => serde_json::json!({ "err": "panic" }),
                         }

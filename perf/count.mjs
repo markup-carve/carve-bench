@@ -1,10 +1,7 @@
-// Count user-space instructions around a request to an already warm driver.
-// perf attaches to the driver PID, not to the whole machine or the harness.
+// Count user-space instructions inside an already warm driver, around its engine call.
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync, spawn } from 'node:child_process'
-
-const waitExit = child => new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })))
+import { execFileSync } from 'node:child_process'
 const source = path.join(import.meta.dirname, 'drivers/count-native.c')
 
 export function available() {
@@ -20,27 +17,28 @@ export function available() {
 
 export class Counter {
   constructor(mode, work) {
-    this.mode = mode; this.serial = 0
+    this.mode = mode
     this.dumps = new Map()
     if (mode === 'callgrind') process.env.DEBUGINFOD_URLS = ''
     fs.mkdirSync(work, { recursive: true })
     this.work = fs.mkdtempSync(path.join(work, 'run-'))
-    if (mode === 'callgrind') this.buildNative()
+    this.buildNative()
   }
 
   buildNative() {
     const nodeRoot = path.resolve(path.dirname(process.execPath), '..')
     const include = [path.join(nodeRoot, 'include/node'), '/usr/include/node'].find(p => fs.existsSync(path.join(p, 'node_api.h')))
-    if (!include) throw new Error('Node N-API headers are required for Callgrind')
+    if (!include) throw new Error('Node N-API headers are required for instruction counting')
     const so = path.join(this.work, 'count.so'), addon = path.join(this.work, 'count.node')
-    execFileSync('cc', ['-O2', '-shared', '-fPIC', '-o', so, source], { stdio: 'inherit' })
-    execFileSync('cc', ['-O2', '-shared', '-fPIC', '-DNODE_ADDON', `-I${include}`, '-o', addon, source], { stdio: 'inherit' })
+    const flags = this.mode === 'callgrind' ? ['-DCALLGRIND'] : []
+    execFileSync('cc', ['-O2', '-shared', '-fPIC', ...flags, '-o', so, source], { stdio: 'inherit' })
+    execFileSync('cc', ['-O2', '-shared', '-fPIC', ...flags, '-DNODE_ADDON', `-I${include}`, '-o', addon, source], { stdio: 'inherit' })
     process.env.PERF_COUNT_SO = so
     process.env.PERF_COUNT_NODE = addon
   }
 
   driverCommand(name, cmd, args) {
-    const driverArgs = [...(cmd === 'node' ? ['--jitless'] : []), ...(this.mode === 'callgrind' && cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]
+    const driverArgs = [...(cmd === 'node' ? ['--jitless'] : []), ...(cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]
     return this.mode === 'callgrind'
       ? ['valgrind', ['--tool=callgrind', '--instr-atstart=no', `--callgrind-out-file=${path.join(this.work, `callgrind-${name}.%p`)}`, cmd, ...driverArgs]]
       : [cmd, driverArgs]
@@ -52,43 +50,10 @@ export class Counter {
   }
 
   async perf(name, driver, request) {
-    const dir = path.join(this.work, `${++this.serial}-${name}`)
-    fs.mkdirSync(dir)
-    const ctl = path.join(dir, 'ctl'), ack = path.join(dir, 'ack'), output = path.join(dir, 'stat.csv')
-    execFileSync('mkfifo', [ctl, ack])
-    const ctlFd = fs.openSync(ctl, 'r+'), ackFd = fs.openSync(ack, fs.constants.O_RDWR | fs.constants.O_NONBLOCK)
-    const p = spawn('perf', ['stat', '-e', 'instructions:u', '-x,', '-o', output, '--delay=-1', `--control=fifo:${ctl},${ack}`, '-p', String(driver.p.pid)], { stdio: ['ignore', 'ignore', 'pipe'] })
-    let stderr = ''
-    p.stderr.on('data', x => { stderr += x })
-    const ackLine = async () => {
-      const b = Buffer.alloc(64)
-      const deadline = Date.now() + 10000
-      while (Date.now() < deadline) {
-        if (p.exitCode !== null || p.signalCode !== null) throw new Error(`perf stat exited before acknowledgement: ${stderr}`)
-        try {
-          const n = fs.readSync(ackFd, b, 0, b.length, null)
-          if (b.subarray(0, n).toString().includes('ack')) return
-        } catch (e) { if (e.code !== 'EAGAIN') throw e }
-        await new Promise(resolve => setTimeout(resolve, 5))
-      }
-      throw new Error(`perf control timed out: ${stderr}`)
-    }
-    try {
-      const reply = await driver.ask({ ...request, measure: true }, {
-        start: async () => { fs.writeSync(ctlFd, 'enable\n'); await ackLine() },
-        stop: async () => { fs.writeSync(ctlFd, 'disable\n'); await ackLine() },
-      })
-      p.kill('SIGINT')
-      if (p.exitCode === null && p.signalCode === null) await waitExit(p)
-      if (reply.err) return reply
-      const raw = fs.readFileSync(output, 'utf8')
-      const match = raw.match(/^([\d,]+),,instructions:u,/m)
-      if (!match) throw new Error(`perf stat has no instruction count: ${raw} ${stderr}`)
-      return { ...reply, instructions: Number(match[1].replaceAll(',', '')) / request.reps }
-    } finally {
-      fs.closeSync(ctlFd); fs.closeSync(ackFd)
-      if (p.exitCode === null && p.signalCode === null) { p.kill('SIGINT'); await waitExit(p) }
-    }
+    const reply = await driver.ask({ ...request, measure: true })
+    if (reply.err) return reply
+    if (!Number.isFinite(reply.instructions)) throw new Error(`driver ${name} returned no instruction count`)
+    return { ...reply, instructions: reply.instructions / request.reps }
   }
 
   async callgrind(name, driver, request) {

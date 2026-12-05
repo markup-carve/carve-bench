@@ -13,7 +13,7 @@ const mode = process.argv[2] || 'perf'
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'perf-injection-'))
 const counter = new Counter(mode, work)
 const binary = path.join(work, 'drv-injection')
-execFileSync('cc', ['-O2', '-o', binary, path.join(H, 'drivers/drv-injection.c'), path.join(H, 'drivers/count-native.c')], { stdio: 'inherit' })
+execFileSync('cc', ['-O2', ...(mode === 'callgrind' ? ['-DCALLGRIND'] : []), '-o', binary, path.join(H, 'drivers/drv-injection.c'), path.join(H, 'drivers/count-native.c')], { stdio: 'inherit' })
 const drivers = {}
 for (const side of ['head', 'base']) {
   const [cmd, args] = counter.driverCommand(`js-${side}`, binary, [side])

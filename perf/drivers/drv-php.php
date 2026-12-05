@@ -18,7 +18,7 @@ $read = static function (string $f) use (&$cache, $corpus): string {
 };
 
 require $autoload;
-$native = getenv('PERF_COUNT_SO') ? FFI::cdef('void count_begin(void); void count_end(void);', getenv('PERF_COUNT_SO')) : null;
+$native = getenv('PERF_COUNT_SO') ? FFI::cdef('void count_begin(void); unsigned long long count_end(void);', getenv('PERF_COUNT_SO')) : null;
 if ($api === '0.2') {
     $names = ['carve.cite', 'carve.codeGroup', 'carve.details', 'carve.fencedRender.mermaid', 'carve.imgFence.image',
         'carve.imgFence.img', 'carve.mathBlock', 'carve.spoiler', 'carve.spoilerBlock', 'carve.tabs', 'carve.wiki'];
@@ -83,13 +83,17 @@ while (($line = fgets(STDIN)) !== false || !feof(STDIN)) {
         for ($i = 0; $i < ($req['warm'] ?? 0); $i++) {
             $f($s);
         }
+        if (($req['measure'] ?? false) && $native === null) {
+            throw new RuntimeException('instruction counter missing');
+        }
         if ($req['measure'] ?? false) {
             echo "READY\n";
             waitMark('G');
         }
         $ns = [];
+        $instructions = 0;
         if ($req['measure'] ?? false) {
-            $native?->count_begin();
+            $native->count_begin();
         }
         try {
             for ($i = 0; $i < $req['reps']; $i++) {
@@ -102,8 +106,11 @@ while (($line = fgets(STDIN)) !== false || !feof(STDIN)) {
             $reply = ['err' => substr(get_class($e) . ': ' . $e->getMessage(), 0, 200)];
         } finally {
             if ($req['measure'] ?? false) {
-                $native?->count_end();
+                $instructions = (int) $native->count_end();
             }
+        }
+        if (($req['measure'] ?? false) && !isset($reply['err'])) {
+            $reply['instructions'] = $instructions;
         }
         if ($req['measure'] ?? false) {
             echo "DONE\n";

@@ -62,15 +62,18 @@ for (;;) {
   try {
     const s = read(file)
     for (let i = 0; i < warm; i++) f(s)
+    if (measure && !native) throw new Error('instruction counter missing')
     if (measure) { console.log('READY'); await waitMark('G') }
     const ns = []
     let reply
-    if (measure) native?.begin()
+    let instructions = 0
+    if (measure) native.begin()
     try {
       for (let i = 0; i < reps; i++) { const t = process.hrtime.bigint(); f(s); ns.push(Number(process.hrtime.bigint() - t)) }
       reply = { ns }
     } catch (e) { reply = { err: String(e && e.message || e).slice(0, 200) } }
-    finally { if (measure) native?.end() }
+    finally { if (measure) instructions = native.end() }
+    if (measure && !reply.err) reply.instructions = instructions
     if (measure) { console.log('DONE'); await waitMark('R') }
     console.log(JSON.stringify(reply))
   } catch (e) { console.log(JSON.stringify({ err: String(e && e.message || e).slice(0, 200) })) }

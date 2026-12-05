@@ -5,7 +5,7 @@
 #include <string.h>
 
 void count_begin(void);
-void count_end(void);
+uint64_t count_end(void);
 
 static volatile uint64_t sink;
 
@@ -42,11 +42,11 @@ int main(int argc, char **argv) {
         if (measure) { puts("READY"); fflush(stdout); mark("G"); }
         if (measure && native) count_begin();
         for (int i = 0; i < reps; i++) run(extra);
-        if (measure && native) count_end();
+        const uint64_t instructions = measure && native ? count_end() : 0;
         if (measure) { puts("DONE"); fflush(stdout); mark("R"); }
         fputs("{\"ns\":[", stdout);
         for (int i = 0; i < reps; i++) printf("%s1000000", i ? "," : "");
-        printf("],\"sink\":%llu}\n", (unsigned long long)sink);
+        printf("],\"sink\":%llu,\"instructions\":%llu}\n", (unsigned long long)sink, (unsigned long long)instructions);
         fflush(stdout);
     }
     return 0;

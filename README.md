@@ -330,8 +330,9 @@ crates.io). It runs nightly at 02:30 UTC and by hand
 from Actions > perf-nightly > Run workflow, which is how a release cut uses it.
 
 Each engine and side runs as one long-lived driver process. Warm calls precede
-measurements in interleaved rounds. The gate counts user-space instructions per
-call with `perf stat -e instructions:u`; when the runner cannot use hardware
+measurements in interleaved rounds. The gate probes hardware support with
+`perf stat -e instructions:u` and counts the operation itself with
+`perf_event_open`; when the runner cannot use hardware
 counters, it uses Valgrind Callgrind's `Ir` count. JavaScript runs with
 `node --jitless` in both modes so V8 compilation thresholds do not add
 unrelated instructions to a cell. Elapsed milliseconds stay in
@@ -382,9 +383,9 @@ Both paths warm the driver before counted calls. Callgrind measures 2 KB
 members of each document family first, warming those JavaScript paths ten
 times and larger cells once. Its per-call timeout allows for instrumentation
 overhead while still failing stalled operations.
-The fallback builds a small C counter helper on demand. The JavaScript addon,
-PHP FFI call, and Rust dynamic call place Callgrind client requests around the
-engine operation. The nightly probes `perf` and tries a permitted kernel
+The harness builds a small C counter helper on demand. The JavaScript addon,
+PHP FFI call, and Rust dynamic call bracket the engine operation for both
+hardware and Callgrind counts. The nightly probes `perf` and tries a permitted kernel
 setting before installing Valgrind when needed.
 
 ### bench-cells: gate cells against a local checkout
