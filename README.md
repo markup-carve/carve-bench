@@ -380,6 +380,8 @@ node --test perf/test-gate.mjs
 Hardware samples batch three calls by default; a previously slow call takes one.
 The count is divided by calls in that batch. Callgrind measures one call per round
 and runs the six engine sides concurrently to stay within the nightly job budget.
+An initial Callgrind ratio failure gets four more interleaved pairs; the gate uses
+the median of all seven so an isolated garbage collection cannot fail a cell.
 Both paths warm the driver before counted calls and measure 2 KB members of each
 document family first, warming those JavaScript paths ten times and larger cells
 once. Callgrind's per-call timeout allows for instrumentation

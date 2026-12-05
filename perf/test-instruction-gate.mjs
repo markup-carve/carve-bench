@@ -56,6 +56,20 @@ test('three rounds resist one Callgrind garbage collection spike in head', () =>
   assert.ok(v.rows[0].js.ratio < 1.1)
 })
 
+test('seven paired rounds resolve alternating garbage collections without hiding steady work', () => {
+  const head = sample('fix', 'chat-2k.crv', 'js', 'head', 53e6, 1)
+  const base = sample('fix', 'chat-2k.crv', 'js', 'base', 53e6, 1)
+  head.value.instructions = [59e6, 53e6, 78e6]
+  base.value.instructions = [53e6, 78e6, 53e6]
+  assert.equal(verdict(make(head, base)).pass, false)
+  head.value.instructions.push(53e6, 53e6, 53e6, 53e6)
+  base.value.instructions.push(53e6, 53e6, 53e6, 53e6)
+  assert.equal(verdict(make(head, base)).pass, true)
+  head.value.instructions = Array(7).fill(60.95e6)
+  base.value.instructions = Array(7).fill(53e6)
+  assert.equal(verdict(make(head, base)).pass, false)
+})
+
 test('a stopped baseline uses the median of all head samples', () => {
   const head = sample('parse', 'prose-8k.crv', 'js', 'head', 100, 1)
   const base = sample('parse', 'prose-8k.crv', 'js', 'base', 210, 1)

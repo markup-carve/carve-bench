@@ -115,6 +115,28 @@ for (let r = 0; r < rounds; r++) {
   fs.writeFileSync(out, JSON.stringify(res))
   console.error(`round ${r + 1}/${rounds} done ${new Date().toISOString()} load ${os.loadavg().map(x => x.toFixed(1)).join(' ')}`)
 }
+// Callgrind can count an incidental garbage collection in one warm call. Retry only ratio
+// failures, using seven interleaved pairs in total so the median reflects the usual call.
+// Stable increases still fail; the extra work is limited to cells that need confirmation.
+if (mode === 'callgrind' && rounds < 7) {
+  const failingRatio = verdict(res).failures.filter(f => f.check === 'ratio')
+  for (const f of failingRatio) {
+    const c = cells.find(x => x.op === f.op && x.src.replace(/\.crv$/, '').replace(/^real-/, '') === f.doc)
+    if (!c) throw new Error(`missing ratio cell for ${f.engine} ${f.op} ${f.doc}`)
+    const head = `${f.engine}-head`, base = `${f.engine}-base`
+    const h = res.cells[`${f.op}|${c.src}|${head}`], b = res.cells[`${f.op}|${c.src}|${base}`]
+    if (h?.instructions.length !== rounds || b?.instructions.length !== rounds) continue
+    const retry = (res.ratioRemeasure ??= {})[`${f.op}|${c.src}|${f.engine}`] = { initial: f.value, rounds: 7 }
+    for (let r = rounds; r < retry.rounds; r++) {
+      for (const e of r % 2 ? [head, base] : [base, head]) {
+        skip.delete(`${f.op}|${c.src}|${e}`)
+        await sample(e, c, r)
+      }
+      fs.writeFileSync(out, JSON.stringify(res))
+    }
+    console.error(`ratio remeasure ${f.engine} ${f.op} ${f.doc}: ${h.instructions.length} pairs ${new Date().toISOString()}`)
+  }
+}
 // Growth requires both trimmed and fastest-call exponents to fail. Confirm initial failures with
 // more interleaved rounds; keep these samples separate from median ratio measurements.
 const failingGrowth = verdict(res).failures.filter(f => f.check === 'growth')
