@@ -341,8 +341,9 @@ the run and job summary as information only. Ops: `parse`, `render`, `ext` (ever
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
 
-The nightly splits operations across eight parallel runners, then combines their
-cell data into one verdict. The merge checks that every engine ref matches before
+The nightly splits operations and large document families across twelve parallel
+runners, then combines their cell data into one verdict. The merge checks that
+every engine ref matches before
 the gate compares the combined run. The run fails when any of these holds:
 
 - a cell's median paired head/base instruction ratio is more than 1.1x;

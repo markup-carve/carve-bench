@@ -47,7 +47,7 @@ export function assertFull(run) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [out, ...files] = process.argv.slice(2)
-  if (!out || files.length !== 8) throw new Error('usage: merge.mjs <out.json> <eight shard.json files>')
+  if (!out || !files.length) throw new Error('usage: merge.mjs <out.json> <shard.json files>')
   const run = mergeRuns(files.map(file => JSON.parse(fs.readFileSync(file, 'utf8'))))
   assertFull(run)
   fs.writeFileSync(out, JSON.stringify(run) + '\n')
