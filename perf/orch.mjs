@@ -7,6 +7,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
 import { cells as select, verdict } from './gate.mjs'
+import { available, Counter } from './count.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
 const opt = (name, d) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : d }
@@ -14,9 +15,13 @@ const out = argv[0]
 if (!out || out.startsWith('--')) throw new Error('usage: orch.mjs <out.json> [--work dir] [--rounds N] [--reps N] [--filter s] [--engines list] [--ops list] [--docs list]')
 const config = JSON.parse(fs.readFileSync(path.join(H, 'config.json'), 'utf8'))
 const work = path.resolve(opt('work', path.join(H, '.work')))
+const mode = opt('counter') || available()
+if (!['perf', 'callgrind'].includes(mode)) throw new Error(`unknown counter ${mode}`)
+const counter = new Counter(mode, path.join(work, 'counts'))
 const setup = JSON.parse(fs.readFileSync(path.join(work, 'setup.json'), 'utf8'))
-const rounds = +opt('rounds', config.run.rounds), per = +opt('reps', config.run.reps), filter = opt('filter', '')
-const { slowSeconds, settleFactor, slowMinSamples = 1 } = config.run
+const rounds = mode === 'callgrind' ? 1 : +opt('rounds', config.run.rounds)
+const per = +opt('reps', config.run.reps), filter = opt('filter', '')
+const { slowSeconds, settleFactor } = config.run
 const list = name => opt(name) ? opt(name).split(',').map(s => s.trim()).filter(Boolean) : undefined
 const only = list('engines')
 const C = setup.corpus, D = setup.drivers, api = setup.baseline.api
@@ -34,7 +39,8 @@ const ENGINES = Object.fromEntries(Object.entries(ALL).filter(([n]) => (only || 
 let closing = false
 function start(name) {
   const [cmd, args] = ENGINES[name]
-  const p = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'inherit'] })
+  const [measuredCmd, measuredArgs] = counter.driverCommand(name, cmd, args)
+  const p = spawn(measuredCmd, measuredArgs, { stdio: ['pipe', 'pipe', 'inherit'] })
   const rl = readline.createInterface({ input: p.stdout })
   const d = { p, waiters: [] }
   rl.on('line', l => { const w = d.waiters.shift(); if (w) w(JSON.parse(l)) })
@@ -45,7 +51,7 @@ function start(name) {
     drivers[name] = start(name)
   })
   d.ask = req => new Promise(r => {
-    const t = setTimeout(() => { d.timedOut = true; p.kill('SIGKILL') }, 60000 * (req.reps + (req.warm || 0)))
+    const t = setTimeout(() => { d.timedOut = true; p.kill('SIGKILL') }, 60000 * Math.max(1, req.reps + (req.warm || 0)))
     d.waiters.push(a => { clearTimeout(t); r(a) })
     p.stdin.write(JSON.stringify(req) + '\n')
   })
@@ -56,7 +62,7 @@ for (const n of Object.keys(ENGINES)) drivers[n] = start(n)
 const files = fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)).sort()
 const cells = select(files, { ops: list('ops'), docs: list('docs') })
 if (!cells.length) throw new Error('no cells selected')
-const res = { started: new Date().toISOString(), host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), load: [os.loadavg()], cells: {} }
+const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), load: [os.loadavg()], cells: {} }
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
@@ -66,22 +72,21 @@ for (let r = 0; r < rounds; r++) {
     for (const e of order) {
       const key = `${c.op}|${c.src}|${e}`
       if (skip.has(key)) continue
-      let a = await drivers[e].ask({ op: c.op, file: c.file, reps: 1, warm: r === 0 ? 1 : 0 })
-      if (a.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: a.err, ns: res.cells[key]?.ns || [] }; continue }
-      const cell = res.cells[key] ??= { op: c.op, file: c.src, engine: e, ns: [] }
-      cell.ns.push(...a.ns)
-      // Slow cells take one call in round 0 (so the settle rule below can drop a slow base cheaply),
-      // then are topped up so the last round ends at slowMinSamples.
-      const target = rounds < 2 ? slowMinSamples : 1 + Math.ceil((slowMinSamples - 1) * r / (rounds - 1))
-      const extra = a.ns[0] > slowSeconds * 1e9 ? target - cell.ns.length : per - 1
-      if (extra < 1) continue
-      a = await drivers[e].ask({ op: c.op, file: c.file, reps: extra, warm: 0 })
-      if (a.err) { skip.add(key); cell.err = a.err } else cell.ns.push(...a.ns)
+      const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? 1 : 0 })
+      if (warm.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: warm.err, ns: [], instructions: [] }; continue }
+      // Small batches amortize the IPC and counter control work. Slow operations get one call.
+      const previous = res.cells[key]?.ns?.at(-1)
+      const reps = mode === 'callgrind' ? 1 : previous && previous > slowSeconds * 1e9 ? 1 : per
+      const a = await counter.measure(e, drivers[e], { op: c.op, file: c.file, reps, warm: 0 })
+      const cell = res.cells[key] ??= { op: c.op, file: c.src, engine: e, ns: [], instructions: [] }
+      if (a.err) { skip.add(key); cell.err = a.err; continue }
+      cell.ns.push(a.ns.reduce((sum, n) => sum + n, 0) / reps)
+      cell.instructions.push(a.instructions)
     }
     // A base cell already settleFactor x slower than its head cannot decide the ratio; stop sampling it.
     for (const eng of ['js', 'php', 'rs']) {
       const h = res.cells[`${c.op}|${c.src}|${eng}-head`], b = res.cells[`${c.op}|${c.src}|${eng}-base`]
-      if (h?.ns.length && b?.ns.length && Math.min(...b.ns) > settleFactor * med(h.ns)) skip.add(`${c.op}|${c.src}|${eng}-base`)
+      if (h?.instructions.length && b?.instructions.length && Math.min(...b.instructions) > settleFactor * med(h.instructions)) skip.add(`${c.op}|${c.src}|${eng}-base`)
     }
     if (ci % 20 === 0) { fs.writeFileSync(out, JSON.stringify(res)); console.error(`r${r} cell ${ci}/${cells.length} ${new Date().toISOString()}`) }
   }
@@ -92,25 +97,27 @@ for (let r = 0; r < rounds; r++) {
 // Growth requires both trimmed and fastest-call exponents to fail. Confirm initial failures with
 // more interleaved rounds; keep these samples separate from median ratio measurements.
 const failingGrowth = verdict(res).failures.filter(f => f.check === 'growth')
-const retryRounds = Math.max(7, rounds)
+const retryRounds = mode === 'callgrind' ? 2 : Math.max(7, rounds)
 for (const f of failingGrowth) {
   const small = cells.find(c => c.op === f.op && c.src === f.doc.replace('-{32,128}k', '-32k') + '.crv')
   const large = cells.find(c => c.op === f.op && c.src === f.doc.replace('-{32,128}k', '-128k') + '.crv')
   if (!small || !large) throw new Error(`missing growth pair for ${f.engine} ${f.op} ${f.doc}`)
   const key = `${f.op}|${small.src}|${f.engine}`
-  const retry = (res.growthRemeasure ??= {})[key] = { rounds: retryRounds, ns: { head32: [], head128: [], base32: [], base128: [] } }
+  const retry = (res.growthRemeasure ??= {})[key] = { rounds: retryRounds, instructions: { head32: [], head128: [], base32: [], base128: [] } }
   const calls = [
     [`${f.engine}-head`, small, 'head32'], [`${f.engine}-head`, large, 'head128'],
   ]
   // Only retry a baseline when both sizes contributed to the initial growth comparison.
-  if (res.cells[`${f.op}|${small.src}|${f.engine}-base`]?.ns.length && res.cells[`${f.op}|${large.src}|${f.engine}-base`]?.ns.length)
+  if (res.cells[`${f.op}|${small.src}|${f.engine}-base`]?.instructions.length && res.cells[`${f.op}|${large.src}|${f.engine}-base`]?.instructions.length)
     calls.push([`${f.engine}-base`, small, 'base32'], [`${f.engine}-base`, large, 'base128'])
   for (let r = 0; r < retryRounds; r++) {
     for (let i = 0; i < calls.length; i++) {
       const [engine, c, slot] = calls[(i + r) % calls.length]
-      const a = await drivers[engine].ask({ op: c.op, file: c.file, reps: 1, warm: r === 0 ? 1 : 0 })
-      if (a.err || !a.ns?.length) { retry.err = `${slot}: ${a.err || 'no sample'}`; break }
-      retry.ns[slot].push(...a.ns)
+      const warmed = await drivers[engine].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? 1 : 0 })
+      if (warmed.err) { retry.err = `${slot}: ${warmed.err}`; break }
+      const a = await counter.measure(engine, drivers[engine], { op: c.op, file: c.file, reps: 1, warm: 0 })
+      if (a.err || !Number.isFinite(a.instructions)) { retry.err = `${slot}: ${a.err || 'no sample'}`; break }
+      retry.instructions[slot].push(a.instructions)
     }
     fs.writeFileSync(out, JSON.stringify(res))
     if (retry.err) break

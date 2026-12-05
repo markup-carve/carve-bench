@@ -29,6 +29,7 @@ node('orch.mjs', [out, '--work', work, '--engines', engine, ...(ops ? ['--ops', 
 const run = JSON.parse(fs.readFileSync(out, 'utf8'))
 const v = verdict(run)
 const { ratio: RATIO, exponent: EXP, minMs: MIN } = v.limits
+const unit = run.metric === 'instructions' ? 'instructions' : 'ms'
 const f2 = x => x === undefined ? '-' : x.toFixed(2)
 const failed = (check, op, doc) => v.failures.some(x => x.check === check && x.engine === engine && x.op === op && x.doc === doc)
 const doc = f => f.replace(/\.crv$/, '').replace(/^real-/, '')
@@ -39,18 +40,18 @@ for (const r of v.rows) {
   const c = r[engine], d = doc(r.file)
   if (c.err) { line(failed('error', r.op, d) ? 'FAIL' : 'NOTE', 'error ', r.op.padEnd(7), d.padEnd(22), c.err.slice(0, 160)); continue }
   if (c.ratio === undefined) {
-    if (c.head !== undefined) line('NOTE', 'none  ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ms`, 'no baseline cell, not gated by ratio')
+    if (c.head !== undefined) line('NOTE', 'none  ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ${unit}`, 'no baseline cell, not gated by ratio')
     continue
   }
   if (!c.quiet) gated++
   const tail = c.quiet ? `(quiet: 2 KB under ${MIN} ms, not gated)` : `(limit ${RATIO})`
-  line(failed('ratio', r.op, d) ? 'FAIL' : 'PASS', 'ratio ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ms`, `base ${f2(c.base)} ms`, `ratio ${f2(c.ratio)}`, tail)
+  line(failed('ratio', r.op, d) ? 'FAIL' : 'PASS', 'ratio ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ${unit}`, `base ${f2(c.base)} ${unit}`, `ratio ${f2(c.ratio)}`, tail)
 }
 for (const g of v.growth.filter(g => g.engine === engine)) {
   const d = `${g.shape}-{32,128}k`
   gated++
   const second = g.remeasure ? `, second trimmed/fast ${g.remeasure.complete ? `${f2(g.remeasure.exp)}/${f2(g.remeasure.fastExp)}` : 'incomplete'}` : ''
-  line(failed('growth', g.op, d) ? 'FAIL' : 'PASS', 'growth', g.op.padEnd(7), d.padEnd(22), `head ${f2(g.head32)} -> ${f2(g.head128)} ms`, `trimmed/fast ${f2(g.exp)}/${f2(g.fastExp)}${second}`, `base ${f2(g.baseExp)}/${f2(g.fastBaseExp)}`, `(limit ${EXP})`)
+  line(failed('growth', g.op, d) ? 'FAIL' : 'PASS', 'growth', g.op.padEnd(7), d.padEnd(22), `head ${f2(g.head32)} -> ${f2(g.head128)} ${unit}`, `trimmed/fast ${f2(g.exp)}/${f2(g.fastExp)}${second}`, `base ${f2(g.baseExp)}/${f2(g.fastBaseExp)}`, `(limit ${EXP})`)
 }
 const fails = v.failures.filter(x => x.engine === engine).length
 console.log(lines.join('\n'))

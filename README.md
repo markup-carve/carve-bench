@@ -325,20 +325,22 @@ A full run takes about 20 minutes. Set `CARGO_TARGET_DIR` to reuse a Rust build 
 
 `.github/workflows/perf-nightly.yml` measures carve-js, carve-php and carve-rs
 at an engine ref (default `main`) against the release baselines pinned in
-`perf/config.json` (carve-js 0.1.17 from npm, carve-php 0.1.18 from Packagist,
-carve-lang 0.1.14 from crates.io). It runs nightly at 02:30 UTC and by hand
+`perf/config.json` (the published 0.2.0 packages from npm, Packagist, and
+crates.io). It runs nightly at 02:30 UTC and by hand
 from Actions > perf-nightly > Run workflow, which is how a release cut uses it.
 
-Each engine and side runs as one long-lived driver process. Calls are
-interleaved round-robin per cell, so head and baseline see the same machine
-state. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,
+Each engine and side runs as one long-lived driver process. Warm calls are
+measured in interleaved rounds. The gate counts user-space instructions per
+call with `perf stat -e instructions:u`; when the runner cannot use hardware
+counters, it uses Valgrind Callgrind's `Ir` count. Elapsed milliseconds stay in
+the run and job summary as information only. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,
 `fix`, `import` (HTML rendered by the baseline) and `include`. Documents: seven
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
 
 The run fails when any of these holds:
 
-- a head cell's median is more than 1.1x its baseline cell's;
+- a head cell's median instruction count is more than 1.1x its baseline cell's;
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
   the baseline's own exponent, both taken from the fastest samples;
 - a head cell crashes, panics or times out.
@@ -367,8 +369,10 @@ node perf/compare.mjs perf/.work/run.json --ref main --md perf/.work/report.md -
 node --test perf/test-gate.mjs
 ```
 
-Cells whose first call takes over 100 ms take one sample in the first round
-and reach 7 by the last (`run.slowMinSamples`); faster cells take 3 per round.
+Hardware-counter samples batch three calls by default; a previously slow call
+takes one. The count is divided by calls in that batch. Callgrind uses one call
+per sample and one round, since its counts are deterministic and instrumentation
+is slower. Both paths warm the driver before the counted calls.
 
 ### bench-cells: gate cells against a local checkout
 
@@ -388,8 +392,8 @@ so the 32 to 128 KB growth check is included. It prints one line per cell
 when no selected cell can be gated (the 0.1 baseline has no `fix`, `ext` or
 `include`, so those gate only on growth). An
 existing `node_modules` or `vendor` in the checkout is kept; carve-js is
-rebuilt unless `--no-build` is given. Wall-clock cells on a loaded machine
-are noisy: a ratio near the limit needs a rerun before it counts either way.
+rebuilt unless `--no-build` is given. The wrapper at `~/work/bin/bench-cells.sh`
+uses this same runner and verdict.
 
 After a release, move the baselines in `perf/config.json` to it (and set
 `api` to `0.2` once the baseline speaks the 0.2 API); limits and run sizes

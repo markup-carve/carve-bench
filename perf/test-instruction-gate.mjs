@@ -1,0 +1,34 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { verdict } from './gate.mjs'
+
+const config = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'config.json'), 'utf8'))
+const sample = (op, file, engine, side, count, ms) => ({
+  key: `${op}|${file}|${engine}-${side}`,
+  value: { op, file, engine: `${engine}-${side}`, instructions: [count, count, count], ns: [ms * 1e6, ms * 1e6, ms * 1e6] },
+})
+const make = (...items) => ({ metric: 'instructions', config, cells: Object.fromEntries(items.map(x => [x.key, x.value])) })
+
+test('a 15 percent instruction increase fails exactly its cell', () => {
+  const normal = [sample('parse', 'prose-8k.crv', 'js', 'base', 1e6, 2), sample('parse', 'prose-8k.crv', 'js', 'head', 1e6, 9)]
+  const injected = [sample('lint', 'table-32k.crv', 'rs', 'base', 10e6, 10), sample('lint', 'table-32k.crv', 'rs', 'head', 11.5e6, 10)]
+  const v = verdict(make(...normal, ...injected))
+  assert.deepEqual(v.failures.map(f => [f.check, f.engine, f.op, f.doc]), [['ratio', 'rs', 'lint', 'table-32k']])
+  assert.equal(v.rows.find(r => r.op === 'parse').js.headMs, 9)
+})
+
+test('elapsed time cannot fail an instruction-count cell', () => {
+  const v = verdict(make(sample('render', 'prose-32k.crv', 'php', 'base', 5e6, 2), sample('render', 'prose-32k.crv', 'php', 'head', 5e6, 20)))
+  assert.equal(v.pass, true)
+  assert.equal(v.rows[0].php.ratio, 1)
+})
+
+test('instruction growth above 1.2 still fails after confirmation', () => {
+  const run = make(sample('fmt', 'table-32k.crv', 'rs', 'head', 1e6, 3), sample('fmt', 'table-128k.crv', 'rs', 'head', 6e6, 12))
+  run.growthRemeasure = { 'fmt|table-32k.crv|rs': { rounds: 3, instructions: { head32: [1e6, 1e6, 1e6], head128: [6e6, 6e6, 6e6] } } }
+  const v = verdict(run)
+  assert.equal(v.failures[0].check, 'growth')
+  assert.ok(v.failures[0].value > 1.2)
+})
