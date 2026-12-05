@@ -3,7 +3,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
+import { createRequire } from 'node:module'
 const [api, dist, corpus] = process.argv.slice(2)
+const native = process.env.PERF_COUNT_NODE ? createRequire(import.meta.url)(process.env.PERF_COUNT_NODE) : undefined
 const cache = new Map()
 const read = f => { if (!cache.has(f)) cache.set(f, fs.readFileSync(path.join(corpus, f), 'utf8')); return cache.get(f) }
 const load = name => import(path.join(path.resolve(dist), name))
@@ -63,10 +65,12 @@ for (;;) {
     if (measure) { console.log('READY'); await waitMark('G') }
     const ns = []
     let reply
+    if (measure) native?.begin()
     try {
       for (let i = 0; i < reps; i++) { const t = process.hrtime.bigint(); f(s); ns.push(Number(process.hrtime.bigint() - t)) }
       reply = { ns }
     } catch (e) { reply = { err: String(e && e.message || e).slice(0, 200) } }
+    finally { if (measure) native?.end() }
     if (measure) { console.log('DONE'); await waitMark('R') }
     console.log(JSON.stringify(reply))
   } catch (e) { console.log(JSON.stringify({ err: String(e && e.message || e).slice(0, 200) })) }

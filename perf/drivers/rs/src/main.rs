@@ -2,12 +2,38 @@
 // `head` is the carve-rs checkout, `base` the pinned release crate; the feature `base-api-01`
 // selects the 0.1 API for the base. JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
 use std::collections::HashMap;
+use std::ffi::{c_void, CString};
 use std::io::{BufRead, Write};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 type Op = Box<dyn Fn(&str) -> Result<(), String>>;
 type Reader = Arc<dyn Fn(&str) -> Result<String, ()> + Send + Sync>;
+
+#[link(name = "dl")]
+extern "C" {
+    fn dlopen(path: *const i8, flags: i32) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, name: *const i8) -> *mut c_void;
+}
+
+struct NativeCounter {
+    _handle: *mut c_void,
+    begin: unsafe extern "C" fn(),
+    end: unsafe extern "C" fn(),
+}
+
+impl NativeCounter {
+    fn open() -> Option<Self> {
+        let path = CString::new(std::env::var("PERF_COUNT_SO").ok()?).ok()?;
+        let handle = unsafe { dlopen(path.as_ptr(), 2) };
+        assert!(!handle.is_null(), "cannot load Callgrind counter");
+        let symbol = |name| unsafe { dlsym(handle, name) };
+        let begin = symbol(c"count_begin".as_ptr());
+        let end = symbol(c"count_end".as_ptr());
+        assert!(!begin.is_null() && !end.is_null(), "counter symbols missing");
+        Some(Self { _handle: handle, begin: unsafe { std::mem::transmute(begin) }, end: unsafe { std::mem::transmute(end) } })
+    }
+}
 
 const STANDARD: [&str; 11] = ["carve.cite", "carve.codeGroup", "carve.details", "carve.fencedRender.mermaid",
     "carve.imgFence.image", "carve.imgFence.img", "carve.mathBlock", "carve.spoiler", "carve.spoilerBlock",
@@ -104,6 +130,7 @@ fn main() {
         "base" => base_ops(read.clone(), &rules),
         w => panic!("unknown driver {w}"),
     };
+    let native = NativeCounter::open();
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
     let mut lines = stdin.lock().lines();
@@ -125,9 +152,11 @@ fn main() {
                 match pre {
                     Ok(Ok(())) => {
                         if measure { writeln!(out, "READY").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "G"); }
+                        if measure { if let Some(n) = &native { unsafe { (n.begin)() } } }
                         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Vec<u64>, String> {
                             (0..reps).map(|_| { let t = Instant::now(); f(&s)?; Ok(t.elapsed().as_nanos() as u64) }).collect()
                         }));
+                        if measure { if let Some(n) = &native { unsafe { (n.end)() } } }
                         if measure { writeln!(out, "DONE").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "R"); }
                         match done {
                             Ok(Ok(ns)) => serde_json::json!({ "ns": ns }),

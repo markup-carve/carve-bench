@@ -5,21 +5,7 @@ import path from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
 
 const waitExit = child => new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })))
-async function control(driver, ...args) {
-  const child = spawn('callgrind_control', [...args, String(driver.p.pid)], { stdio: ['ignore', 'pipe', 'pipe'] })
-  let output = ''
-  child.stdout.on('data', x => { output += x })
-  child.stderr.on('data', x => { output += x })
-  let finished = false, code
-  child.on('exit', c => { finished = true; code = c })
-  const deadline = Date.now() + 30000
-  while (!finished && Date.now() < deadline) {
-    driver.pulse()
-    await new Promise(resolve => setTimeout(resolve, 10))
-  }
-  if (!finished) { child.kill('SIGTERM'); throw new Error(`callgrind_control timed out: ${output}`) }
-  if (code !== 0) throw new Error(`callgrind_control failed: ${output}`)
-}
+const source = path.join(import.meta.dirname, 'drivers/count-native.c')
 
 export function available() {
   try {
@@ -27,7 +13,7 @@ export function available() {
     void r
     return 'perf'
   } catch {
-    try { execFileSync('valgrind', ['--version'], { stdio: 'ignore' }); execFileSync('callgrind_control', ['--version'], { stdio: 'ignore' }); return 'callgrind' }
+    try { execFileSync('valgrind', ['--version'], { stdio: 'ignore' }); execFileSync('cc', ['--version'], { stdio: 'ignore' }); return 'callgrind' }
     catch { throw new Error('Neither perf instructions:u nor Valgrind Callgrind is available') }
   }
 }
@@ -35,16 +21,27 @@ export function available() {
 export class Counter {
   constructor(mode, work) {
     this.mode = mode; this.serial = 0
-    this.instrumented = new Set()
     this.dumps = new Map()
     if (mode === 'callgrind') process.env.DEBUGINFOD_URLS = ''
     fs.mkdirSync(work, { recursive: true })
     this.work = fs.mkdtempSync(path.join(work, 'run-'))
+    if (mode === 'callgrind') this.buildNative()
+  }
+
+  buildNative() {
+    const nodeRoot = path.resolve(path.dirname(process.execPath), '..')
+    const include = [path.join(nodeRoot, 'include/node'), '/usr/include/node'].find(p => fs.existsSync(path.join(p, 'node_api.h')))
+    if (!include) throw new Error('Node N-API headers are required for Callgrind')
+    const so = path.join(this.work, 'count.so'), addon = path.join(this.work, 'count.node')
+    execFileSync('cc', ['-O2', '-shared', '-fPIC', '-o', so, source], { stdio: 'inherit' })
+    execFileSync('cc', ['-O2', '-shared', '-fPIC', '-DNODE_ADDON', `-I${include}`, '-o', addon, source], { stdio: 'inherit' })
+    process.env.PERF_COUNT_SO = so
+    process.env.PERF_COUNT_NODE = addon
   }
 
   driverCommand(name, cmd, args) {
     return this.mode === 'callgrind'
-      ? ['valgrind', ['--tool=callgrind', '--instr-atstart=no', `--callgrind-out-file=${path.join(this.work, `callgrind-${name}.%p`)}`, cmd, ...args]]
+      ? ['valgrind', ['--tool=callgrind', '--instr-atstart=no', `--callgrind-out-file=${path.join(this.work, `callgrind-${name}.%p`)}`, cmd, ...(cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]]
       : [cmd, args]
   }
 
@@ -95,15 +92,8 @@ export class Counter {
 
   async callgrind(name, driver, request) {
     const pid = driver.p.pid
-    let dump = this.dumps.get(pid) || 0
-    const reply = await driver.ask({ ...request, measure: true }, {
-      start: async () => {
-        if (!this.instrumented.has(pid)) { await control(driver, '--instr=on'); this.instrumented.add(pid) }
-        await control(driver, `--dump=warm-${++this.serial}-${name}`)
-        dump++
-      },
-      stop: async () => { await control(driver, `--dump=${++this.serial}-${name}`); dump++ },
-    })
+    const dump = (this.dumps.get(pid) || 0) + 2
+    const reply = await driver.ask({ ...request, measure: true })
     this.dumps.set(pid, dump)
     if (reply.err) return reply
     const file = path.join(this.work, `callgrind-${name}.${pid}.${dump}`)

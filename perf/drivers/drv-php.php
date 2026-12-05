@@ -18,6 +18,7 @@ $read = static function (string $f) use (&$cache, $corpus): string {
 };
 
 require $autoload;
+$native = getenv('PERF_COUNT_SO') ? FFI::cdef('void count_begin(void); void count_end(void);', getenv('PERF_COUNT_SO')) : null;
 if ($api === '0.2') {
     $names = ['carve.cite', 'carve.codeGroup', 'carve.details', 'carve.fencedRender.mermaid', 'carve.imgFence.image',
         'carve.imgFence.img', 'carve.mathBlock', 'carve.spoiler', 'carve.spoilerBlock', 'carve.tabs', 'carve.wiki'];
@@ -87,6 +88,9 @@ while (($line = fgets(STDIN)) !== false || !feof(STDIN)) {
             waitMark('G');
         }
         $ns = [];
+        if ($req['measure'] ?? false) {
+            $native?->count_begin();
+        }
         try {
             for ($i = 0; $i < $req['reps']; $i++) {
                 $t = hrtime(true);
@@ -96,6 +100,10 @@ while (($line = fgets(STDIN)) !== false || !feof(STDIN)) {
             $reply = ['ns' => $ns];
         } catch (\Throwable $e) {
             $reply = ['err' => substr(get_class($e) . ': ' . $e->getMessage(), 0, 200)];
+        } finally {
+            if ($req['measure'] ?? false) {
+                $native?->count_end();
+            }
         }
         if ($req['measure'] ?? false) {
             echo "DONE\n";

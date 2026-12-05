@@ -3,17 +3,20 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { Counter } from './count.mjs'
 import { verdict } from './gate.mjs'
 
 const H = import.meta.dirname
 const config = JSON.parse(fs.readFileSync(path.join(H, 'config.json'), 'utf8'))
 const mode = process.argv[2] || 'perf'
-const counter = new Counter(mode, fs.mkdtempSync(path.join(os.tmpdir(), 'perf-injection-')))
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'perf-injection-'))
+const counter = new Counter(mode, work)
+const binary = path.join(work, 'drv-injection')
+execFileSync('cc', ['-O2', '-o', binary, path.join(H, 'drivers/drv-injection.c'), path.join(H, 'drivers/count-native.c')], { stdio: 'inherit' })
 const drivers = {}
 for (const side of ['head', 'base']) {
-  const [cmd, args] = counter.driverCommand(`js-${side}`, 'node', [path.join(H, 'drivers/drv-injection.mjs'), side])
+  const [cmd, args] = counter.driverCommand(`js-${side}`, binary, [side])
   const p = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'inherit'] })
   const rl = readline.createInterface({ input: p.stdout })
   const pending = []
@@ -24,22 +27,22 @@ for (const side of ['head', 'base']) {
     p.stdin.write(JSON.stringify(req) + '\n')
     const initial = await first
     if (!req.measure || initial !== 'READY') return JSON.parse(initial)
-    await hooks.start()
+    await hooks.start?.()
     const done = next()
     p.stdin.write('G\n')
     if (await done !== 'DONE') throw new Error('test driver did not finish')
-    await hooks.stop()
+    await hooks.stop?.()
     const last = next()
     p.stdin.write('R\n')
     return JSON.parse(await last)
   } }
 }
 const run = { metric: 'instructions', config, cells: {} }
-for (let round = 0; round < (mode === 'callgrind' ? 2 : 3); round++) {
+for (let round = 0; round < 3; round++) {
   for (const [op, file] of [['parse', 'prose-8k.crv'], ['fmt', 'table-32k.crv']]) {
     for (const side of round % 2 ? ['base', 'head'] : ['head', 'base']) {
       const d = drivers[side], key = `${op}|${file}|js-${side}`
-      await d.ask({ op, file, reps: 0, warm: round === 0 ? 5 : 0 })
+      await d.ask({ op, file, reps: 0, warm: round === 0 ? 10 : 0 })
       const a = await counter.measure(`js-${side}`, d, { op, file, reps: 5, warm: 0 })
       const c = run.cells[key] ??= { op, file, engine: `js-${side}`, instructions: [], ns: [] }
       c.instructions.push(a.instructions)

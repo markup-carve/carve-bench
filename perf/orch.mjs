@@ -59,12 +59,12 @@ function start(name) {
       p.stdin.write(JSON.stringify(req) + '\n')
       const initial = await first
       if (!req.measure || initial !== 'READY') return JSON.parse(initial)
-      await hooks.start()
+      await hooks.start?.()
       const done = line()
       p.stdin.write('G\n')
       const result = await done
       if (result !== 'DONE') return JSON.parse(result)
-      await hooks.stop()
+      await hooks.stop?.()
       const final = line()
       p.stdin.write('R\n')
       return JSON.parse(await final)
@@ -113,7 +113,7 @@ for (let r = 0; r < rounds; r++) {
 // Growth requires both trimmed and fastest-call exponents to fail. Confirm initial failures with
 // more interleaved rounds; keep these samples separate from median ratio measurements.
 const failingGrowth = verdict(res).failures.filter(f => f.check === 'growth')
-const retryRounds = mode === 'callgrind' ? 2 : Math.max(7, rounds)
+const retryRounds = mode === 'callgrind' ? Math.max(3, rounds) : Math.max(7, rounds)
 for (const f of failingGrowth) {
   const small = cells.find(c => c.op === f.op && c.src === f.doc.replace('-{32,128}k', '-32k') + '.crv')
   const large = cells.find(c => c.op === f.op && c.src === f.doc.replace('-{32,128}k', '-128k') + '.crv')
