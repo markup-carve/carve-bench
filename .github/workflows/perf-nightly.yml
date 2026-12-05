@@ -33,7 +33,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  refs:
+    runs-on: ubuntu-latest
+    outputs:
+      js: ${{ steps.pins.outputs.js }}
+      php: ${{ steps.pins.outputs.php }}
+      rs: ${{ steps.pins.outputs.rs }}
+    steps:
+      - id: pins
+        env:
+          REF: ${{ inputs.ref || 'main' }}
+        run: |
+          resolve() {
+            local repo=$1 matches sha
+            matches=$(git ls-remote "$repo" "refs/heads/$REF" "refs/tags/$REF" "refs/tags/$REF^{}" "$REF")
+            sha=$(printf '%s\n' "$matches" | awk -v branch="refs/heads/$REF" -v peeled="refs/tags/$REF^{}" -v tag="refs/tags/$REF" -v full="$REF" '
+              $2 == branch { b=$1 } $2 == peeled { p=$1 } $2 == tag { t=$1 } $2 == full { f=$1 }
+              END { if (b) print b; else if (p) print p; else if (t) print t; else if (f) print f }
+            ')
+            if [[ -z "$sha" && "$REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then sha=$REF; fi
+            test -n "$sha"
+            printf '%s' "$sha"
+          }
+          js=$(resolve https://github.com/markup-carve/carve-js.git)
+          php=$(resolve https://github.com/markup-carve/carve-php.git)
+          rs=$(resolve https://github.com/markup-carve/carve-rs.git)
+          test -n "$js" && test -n "$php" && test -n "$rs"
+          echo "js=$js" >> "$GITHUB_OUTPUT"
+          echo "php=$php" >> "$GITHUB_OUTPUT"
+          echo "rs=$rs" >> "$GITHUB_OUTPUT"
+
   perf:
+    needs: refs
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -66,17 +97,17 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: markup-carve/carve-js
-          ref: ${{ env.REF }}
+          ref: ${{ needs.refs.outputs.js }}
           path: perf/.work/engines/carve-js
       - uses: actions/checkout@v6
         with:
           repository: markup-carve/carve-php
-          ref: ${{ env.REF }}
+          ref: ${{ needs.refs.outputs.php }}
           path: perf/.work/engines/carve-php
       - uses: actions/checkout@v6
         with:
           repository: markup-carve/carve-rs
-          ref: ${{ env.REF }}
+          ref: ${{ needs.refs.outputs.rs }}
           path: perf/.work/engines/carve-rs
 
       - uses: actions/setup-node@v6
