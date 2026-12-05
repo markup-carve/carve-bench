@@ -1,0 +1,54 @@
+// Combine disjoint operation shards before applying the one nightly verdict.
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { cells as select, ENG } from './gate.mjs'
+
+export function mergeRuns(runs) {
+  if (!runs.length) throw new Error('no perf shards')
+  const first = runs[0]
+  const cells = {}, growthRemeasure = {}
+  for (const [index, run] of runs.entries()) {
+    if (!run.ended || run.metric !== 'instructions') throw new Error(`shard ${index} is incomplete`)
+    if (JSON.stringify(run.config) !== JSON.stringify(first.config) || JSON.stringify(run.setup.baseline) !== JSON.stringify(first.setup.baseline))
+      throw new Error(`shard ${index} uses a different config or baseline`)
+    if (JSON.stringify(run.files) !== JSON.stringify(first.files)) throw new Error(`shard ${index} uses a different corpus`)
+    for (const engine of Object.keys(first.setup.head)) {
+      if (run.setup.head[engine]?.commit !== first.setup.head[engine].commit) throw new Error(`shard ${index} uses a different ${engine} head`)
+    }
+    for (const [key, cell] of Object.entries(run.cells)) {
+      if (key in cells) throw new Error(`duplicate perf cell ${key}`)
+      cells[key] = cell
+    }
+    for (const [key, retry] of Object.entries(run.growthRemeasure || {})) {
+      if (key in growthRemeasure) throw new Error(`duplicate growth retry ${key}`)
+      growthRemeasure[key] = retry
+    }
+  }
+  return {
+    ...first,
+    started: runs.map(r => r.started).sort()[0],
+    ended: runs.map(r => r.ended).sort().at(-1),
+    counter: [...new Set(runs.map(r => r.counter))].join('+'),
+    rounds: [...new Set(runs.map(r => r.rounds))].join(', '),
+    shards: runs.map(r => ({ counter: r.counter, rounds: r.rounds, host: r.host, cells: Object.keys(r.cells).length })),
+    cells,
+    growthRemeasure,
+  }
+}
+
+export function assertFull(run) {
+  if (!Array.isArray(run.files) || !run.files.length) throw new Error('merged run has no corpus manifest')
+  const expected = new Set(select(run.files).flatMap(c => ENG.flatMap(e => [`${c.op}|${c.src}|${e}-head`, `${c.op}|${c.src}|${e}-base`])))
+  const actual = Object.keys(run.cells)
+  if (actual.length !== expected.size || actual.some(key => !expected.has(key)))
+    throw new Error(`incomplete perf run: ${actual.length} cells, expected ${expected.size}`)
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [out, ...files] = process.argv.slice(2)
+  if (!out || !files.length) throw new Error('usage: merge.mjs <out.json> <shard.json files>')
+  const run = mergeRuns(files.map(file => JSON.parse(fs.readFileSync(file, 'utf8'))))
+  assertFull(run)
+  fs.writeFileSync(out, JSON.stringify(run) + '\n')
+}

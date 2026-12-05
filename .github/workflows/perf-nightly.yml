@@ -33,9 +33,80 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  refs:
+    runs-on: ubuntu-latest
+    outputs:
+      js: ${{ steps.pins.outputs.js }}
+      php: ${{ steps.pins.outputs.php }}
+      rs: ${{ steps.pins.outputs.rs }}
+    steps:
+      - id: pins
+        env:
+          REF: ${{ inputs.ref || 'main' }}
+        run: |
+          resolve() {
+            local repo=$1 matches sha
+            matches=$(git ls-remote "$repo" "refs/heads/$REF" "refs/tags/$REF" "refs/tags/$REF^{}" "$REF")
+            sha=$(printf '%s\n' "$matches" | awk -v branch="refs/heads/$REF" -v peeled="refs/tags/$REF^{}" -v tag="refs/tags/$REF" -v full="$REF" '
+              $2 == branch { b=$1 } $2 == peeled { p=$1 } $2 == tag { t=$1 } $2 == full { f=$1 }
+              END { if (b) print b; else if (p) print p; else if (t) print t; else if (f) print f }
+            ')
+            if [[ -z "$sha" && "$REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then sha=$REF; fi
+            test -n "$sha"
+            printf '%s' "$sha"
+          }
+          js=$(resolve https://github.com/markup-carve/carve-js.git)
+          php=$(resolve https://github.com/markup-carve/carve-php.git)
+          rs=$(resolve https://github.com/markup-carve/carve-rs.git)
+          test -n "$js" && test -n "$php" && test -n "$rs"
+          echo "js=$js" >> "$GITHUB_OUTPUT"
+          echo "php=$php" >> "$GITHUB_OUTPUT"
+          echo "rs=$rs" >> "$GITHUB_OUTPUT"
+
   perf:
+    needs: refs
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: parse
+            ops: parse
+            docs: ''
+          - id: render
+            ops: render
+            docs: ''
+          - id: ext
+            ops: ext
+            docs: ''
+          - id: lint
+            ops: lint
+            docs: chat,nesting,table,conformance
+          - id: lint-rest
+            ops: lint
+            docs: footnotes,links,lists,prose,commonmark-core,lists-tables,reference-heavy,spec-includes,spec-syntax-inline,spec-tooling
+          - id: fmt
+            ops: fmt
+            docs: chat,nesting,table,conformance
+          - id: fmt-rest
+            ops: fmt
+            docs: footnotes,links,lists,prose,commonmark-core,lists-tables,reference-heavy,spec-includes,spec-syntax-inline,spec-tooling
+          - id: fix
+            ops: fix
+            docs: chat,nesting,table,conformance
+          - id: fix-rest
+            ops: fix
+            docs: footnotes,links,lists,prose,commonmark-core,lists-tables,reference-heavy,spec-includes,spec-syntax-inline,spec-tooling
+          - id: import
+            ops: import
+            docs: chat,nesting,table,conformance
+          - id: import-rest
+            ops: import
+            docs: footnotes,links,lists,prose,commonmark-core,lists-tables,reference-heavy,spec-includes,spec-syntax-inline,spec-tooling
+          - id: include
+            ops: include
+            docs: ''
     env:
       REF: ${{ inputs.ref || 'main' }}
       ROUNDS: ${{ inputs.rounds || '3' }}
@@ -46,17 +117,17 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: markup-carve/carve-js
-          ref: ${{ env.REF }}
+          ref: ${{ needs.refs.outputs.js }}
           path: perf/.work/engines/carve-js
       - uses: actions/checkout@v6
         with:
           repository: markup-carve/carve-php
-          ref: ${{ env.REF }}
+          ref: ${{ needs.refs.outputs.php }}
           path: perf/.work/engines/carve-php
       - uses: actions/checkout@v6
         with:
           repository: markup-carve/carve-rs
-          ref: ${{ env.REF }}
+          ref: ${{ needs.refs.outputs.rs }}
           path: perf/.work/engines/carve-rs
 
       - uses: actions/setup-node@v6
@@ -65,7 +136,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: dom, mbstring, intl, opcache
+          extensions: dom, mbstring, intl, opcache, ffi
           ini-values: opcache.enable_cli=1, opcache.jit=disable, memory_limit=4G
           coverage: none
           tools: composer
@@ -82,8 +153,52 @@ jobs:
       - name: Build engines, install baselines, generate corpus
         run: node perf/setup.mjs --js $WORK/engines/carve-js --php $WORK/engines/carve-php --rs $WORK/engines/carve-rs
 
+      - name: Select user-space instruction counter
+        run: |
+          if ! command -v perf >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq linux-tools-common linux-tools-generic
+          fi
+          if ! perf stat -e instructions:u -x, -- true 2>/dev/null; then
+            sudo sysctl -w kernel.perf_event_paranoid=1 || true
+          fi
+          if perf stat -e instructions:u -x, -- true 2>/dev/null; then
+            echo 'Counter: perf instructions:u' >> "$GITHUB_STEP_SUMMARY"
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq valgrind
+            echo 'Counter: Valgrind Callgrind Ir' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Measure
-        run: node perf/orch.mjs $WORK/run.json --rounds "$ROUNDS"
+        run: node perf/orch.mjs $WORK/run.json --rounds "$ROUNDS" --ops '${{ matrix.ops }}' --docs '${{ matrix.docs }}'
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: perf-shard-${{ matrix.id }}
+          path: perf/.work/run.json
+          if-no-files-found: error
+
+  aggregate:
+    needs: perf
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REF: ${{ inputs.ref || 'main' }}
+      WORK: perf/.work
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: perf-shard-*
+          path: perf/.work/shards
+      - name: Combine operation shards
+        run: node perf/merge.mjs $WORK/run.json $WORK/shards/perf-shard-*/run.json
 
       - name: Compare
         id: compare
@@ -105,7 +220,6 @@ jobs:
             perf/.work/run.json
             perf/.work/report.md
             perf/.work/verdict.json
-            perf/.work/setup.json
           if-no-files-found: ignore
 
       - name: Tracking issue

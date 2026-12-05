@@ -2,12 +2,38 @@
 // `head` is the carve-rs checkout, `base` the pinned release crate; the feature `base-api-01`
 // selects the 0.1 API for the base. JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
 use std::collections::HashMap;
+use std::ffi::{c_void, CString};
 use std::io::{BufRead, Write};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 type Op = Box<dyn Fn(&str) -> Result<(), String>>;
 type Reader = Arc<dyn Fn(&str) -> Result<String, ()> + Send + Sync>;
+
+#[link(name = "dl")]
+extern "C" {
+    fn dlopen(path: *const i8, flags: i32) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, name: *const i8) -> *mut c_void;
+}
+
+struct NativeCounter {
+    _handle: *mut c_void,
+    begin: unsafe extern "C" fn(),
+    end: unsafe extern "C" fn() -> u64,
+}
+
+impl NativeCounter {
+    fn open() -> Option<Self> {
+        let path = CString::new(std::env::var("PERF_COUNT_SO").ok()?).ok()?;
+        let handle = unsafe { dlopen(path.as_ptr(), 2) };
+        assert!(!handle.is_null(), "cannot load instruction counter");
+        let symbol = |name| unsafe { dlsym(handle, name) };
+        let begin = symbol(c"count_begin".as_ptr());
+        let end = symbol(c"count_end".as_ptr());
+        assert!(!begin.is_null() && !end.is_null(), "counter symbols missing");
+        Some(Self { _handle: handle, begin: unsafe { std::mem::transmute(begin) }, end: unsafe { std::mem::transmute(end) } })
+    }
+}
 
 const STANDARD: [&str; 11] = ["carve.cite", "carve.codeGroup", "carve.details", "carve.fencedRender.mermaid",
     "carve.imgFence.image", "carve.imgFence.img", "carve.mathBlock", "carve.spoiler", "carve.spoilerBlock",
@@ -75,6 +101,16 @@ fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op
     ops_02!(base, read, rules)
 }
 
+fn wait_mark<R: BufRead>(lines: &mut std::io::Lines<R>, mark: &str) {
+    loop {
+        match lines.next().expect("control EOF").expect("control input").as_str() {
+            "P" => continue,
+            got if got == mark => return,
+            got => panic!("expected {mark}, got {got}"),
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (which, corpus, rules_path) = (args[1].clone(), args[2].clone(), args[3].clone());
@@ -94,27 +130,44 @@ fn main() {
         "base" => base_ops(read.clone(), &rules),
         w => panic!("unknown driver {w}"),
     };
+    let native = NativeCounter::open();
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
-    for line in stdin.lock().lines() {
+    let mut lines = stdin.lock().lines();
+    while let Some(line) = lines.next() {
         let line = line.unwrap();
         let req: serde_json::Value = serde_json::from_str(&line).unwrap();
         let op = req["op"].as_str().unwrap();
         let reps = req["reps"].as_u64().unwrap();
         let warm = req["warm"].as_u64().unwrap_or(0);
+        let measure = req["measure"].as_bool().unwrap_or(false);
         let reply = match (ops.get(op), read(req["file"].as_str().unwrap())) {
             (None, _) => serde_json::json!({ "err": "unsupported" }),
             (_, Err(())) => serde_json::json!({ "err": "unreadable" }),
-            (Some(f), Ok(s)) => match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Vec<u64>, String> {
-                for _ in 0..warm {
-                    f(&s)?;
+            (Some(f), Ok(s)) => {
+                let pre = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(), String> {
+                    for _ in 0..warm { f(&s)?; }
+                    Ok(())
+                }));
+                match pre {
+                    Ok(Ok(())) => {
+                        if measure { writeln!(out, "READY").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "G"); }
+                        if measure { unsafe { (native.as_ref().expect("instruction counter missing").begin)() } }
+                        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Vec<u64>, String> {
+                            (0..reps).map(|_| { let t = Instant::now(); f(&s)?; Ok(t.elapsed().as_nanos() as u64) }).collect()
+                        }));
+                        let instructions = if measure { unsafe { (native.as_ref().unwrap().end)() } } else { 0 };
+                        if measure { writeln!(out, "DONE").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "R"); }
+                        match done {
+                            Ok(Ok(ns)) => serde_json::json!({ "ns": ns, "instructions": instructions }),
+                            Ok(Err(e)) => serde_json::json!({ "err": e.chars().take(200).collect::<String>() }),
+                            Err(_) => serde_json::json!({ "err": "panic" }),
+                        }
+                    }
+                    Ok(Err(e)) => serde_json::json!({ "err": e.chars().take(200).collect::<String>() }),
+                    Err(_) => serde_json::json!({ "err": "panic" }),
                 }
-                (0..reps).map(|_| { let t = Instant::now(); f(&s)?; Ok(t.elapsed().as_nanos() as u64) }).collect()
-            })) {
-                Ok(Ok(ns)) => serde_json::json!({ "ns": ns }),
-                Ok(Err(e)) => serde_json::json!({ "err": e.chars().take(200).collect::<String>() }),
-                Err(_) => serde_json::json!({ "err": "panic" }),
-            },
+            }
         };
         writeln!(out, "{reply}").unwrap();
         out.flush().unwrap();
