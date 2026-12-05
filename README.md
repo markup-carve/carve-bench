@@ -375,6 +375,10 @@ The count is divided by calls in that batch. Callgrind measures one call per rou
 and runs the six engine sides concurrently to stay within the nightly job budget.
 Both paths warm the driver before the
 counted calls.
+The fallback builds a small C counter helper on demand. The JavaScript addon,
+PHP FFI call, and Rust dynamic call place Callgrind client requests around the
+engine operation. The nightly probes `perf` and tries a permitted kernel
+setting before installing Valgrind when needed.
 
 ### bench-cells: gate cells against a local checkout
 

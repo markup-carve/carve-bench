@@ -56,8 +56,8 @@ export function verdict(run) {
     for (const e of ENG) {
       const h = cell(op, f, `${e}-head`), b = cell(op, f, `${e}-base`)
       const hm = value(h), bm = value(b)
-      const paired = metric === 'instructions' && h?.instructions?.length && b?.instructions?.length
-        ? med(h.instructions.slice(0, b.instructions.length).map((count, i) => count / b.instructions[i]))
+      const paired = metric === 'instructions' && hm !== undefined && bm !== undefined && h.instructions.length === b.instructions.length
+        ? med(h.instructions.map((count, i) => count / b.instructions[i]))
         : undefined
       row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
       const he = realErr(h)

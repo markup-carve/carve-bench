@@ -41,6 +41,25 @@ test('paired rounds resist one baseline runtime spike', () => {
   assert.ok(v.rows[0].js.ratio < 1)
 })
 
+test('a stopped baseline uses the median of all head samples', () => {
+  const head = sample('parse', 'prose-8k.crv', 'js', 'head', 100, 1)
+  const base = sample('parse', 'prose-8k.crv', 'js', 'base', 210, 1)
+  head.value.instructions = [100, 250, 250]
+  base.value.instructions = [210]
+  const v = verdict(make(head, base))
+  assert.equal(v.pass, false)
+  assert.equal(v.rows[0].js.ratio, 250 / 210)
+})
+
+test('a failed baseline cannot supply stale instruction samples', () => {
+  const head = sample('parse', 'prose-8k.crv', 'js', 'head', 115, 1)
+  const base = sample('parse', 'prose-8k.crv', 'js', 'base', 100, 1)
+  base.value.err = 'timeout'
+  const v = verdict(make(head, base))
+  assert.equal(v.rows[0].js.ratio, undefined)
+  assert.equal(v.failures.length, 0)
+})
+
 test('instruction growth above 1.2 still fails after confirmation', () => {
   const run = make(sample('fmt', 'table-32k.crv', 'rs', 'head', 1e6, 3), sample('fmt', 'table-128k.crv', 'rs', 'head', 6e6, 12))
   run.growthRemeasure = { 'fmt|table-32k.crv|rs': { rounds: 3, instructions: { head32: [1e6, 1e6, 1e6], head128: [6e6, 6e6, 6e6] } } }
