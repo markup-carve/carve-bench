@@ -40,9 +40,10 @@ export class Counter {
   }
 
   driverCommand(name, cmd, args) {
+    const driverArgs = [...(cmd === 'node' ? ['--jitless'] : []), ...(this.mode === 'callgrind' && cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]
     return this.mode === 'callgrind'
-      ? ['valgrind', ['--tool=callgrind', '--instr-atstart=no', `--callgrind-out-file=${path.join(this.work, `callgrind-${name}.%p`)}`, cmd, ...(cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]]
-      : [cmd, args]
+      ? ['valgrind', ['--tool=callgrind', '--instr-atstart=no', `--callgrind-out-file=${path.join(this.work, `callgrind-${name}.%p`)}`, cmd, ...driverArgs]]
+      : [cmd, driverArgs]
   }
 
   async measure(name, driver, request) {

@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
-import { cells as select, verdict } from './gate.mjs'
+import { cells as select, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
@@ -19,7 +19,9 @@ const mode = opt('counter') || available()
 if (!['perf', 'callgrind'].includes(mode)) throw new Error(`unknown counter ${mode}`)
 const counter = new Counter(mode, path.join(work, 'counts'))
 const setup = JSON.parse(fs.readFileSync(path.join(work, 'setup.json'), 'utf8'))
-const rounds = +opt('rounds', config.run.rounds)
+const requestedRounds = +opt('rounds', config.run.rounds)
+if (!Number.isInteger(requestedRounds) || requestedRounds < 1) throw new Error('--rounds must be a positive integer')
+const rounds = mode === 'callgrind' ? Math.min(requestedRounds, 2) : requestedRounds
 const per = +opt('reps', config.run.reps), filter = opt('filter', '')
 const { slowSeconds, settleFactor } = config.run
 const list = name => opt(name) ? opt(name).split(',').map(s => s.trim()).filter(Boolean) : undefined
@@ -75,16 +77,17 @@ function start(name) {
 const drivers = {}
 for (const n of Object.keys(ENGINES)) drivers[n] = start(n)
 const files = fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)).sort()
-const cells = select(files, { ops: list('ops'), docs: list('docs') })
+const cells = orderForWarmup(select(files, { ops: list('ops'), docs: list('docs') }))
 if (!cells.length) throw new Error('no cells selected')
 const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), load: [os.loadavg()], cells: {} }
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
+const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') && (mode === 'perf' || /-2k\.crv$/.test(file)) ? 10 : 1) : 0
 async function sample(e, c, r) {
   const key = `${c.op}|${c.src}|${e}`
   if (skip.has(key)) return
-  const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? (e.startsWith('js-') ? 10 : 1) : 0 })
+  const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: warmCount(e, r, c.src) })
   if (warm.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: warm.err, ns: [], instructions: [] }; return }
   const previous = res.cells[key]?.ns?.at(-1)
   const reps = mode === 'callgrind' || previous && previous > slowSeconds * 1e9 ? 1 : per
@@ -129,7 +132,7 @@ for (const f of failingGrowth) {
   for (let r = 0; r < retryRounds; r++) {
     for (let i = 0; i < calls.length; i++) {
       const [engine, c, slot] = calls[(i + r) % calls.length]
-      const warmed = await drivers[engine].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? (engine.startsWith('js-') ? 10 : 1) : 0 })
+      const warmed = await drivers[engine].ask({ op: c.op, file: c.file, reps: 0, warm: warmCount(engine, r, c.src) })
       if (warmed.err) { retry.err = `${slot}: ${warmed.err}`; break }
       const a = await counter.measure(engine, drivers[engine], { op: c.op, file: c.file, reps: 1, warm: 0 })
       if (a.err || !Number.isFinite(a.instructions)) { retry.err = `${slot}: ${a.err || 'no sample'}`; break }

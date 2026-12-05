@@ -329,10 +329,12 @@ at an engine ref (default `main`) against the release baselines pinned in
 crates.io). It runs nightly at 02:30 UTC and by hand
 from Actions > perf-nightly > Run workflow, which is how a release cut uses it.
 
-Each engine and side runs as one long-lived driver process. Warm calls are
-measured in interleaved rounds. The gate counts user-space instructions per
+Each engine and side runs as one long-lived driver process. Warm calls precede
+measurements in interleaved rounds. The gate counts user-space instructions per
 call with `perf stat -e instructions:u`; when the runner cannot use hardware
-counters, it uses Valgrind Callgrind's `Ir` count. Elapsed milliseconds stay in
+counters, it uses Valgrind Callgrind's `Ir` count. JavaScript runs with
+`node --jitless` in both modes so V8 compilation thresholds do not add
+unrelated instructions to a cell. Elapsed milliseconds stay in
 the run and job summary as information only. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,
 `fix`, `import` (HTML rendered by the baseline) and `include`. Documents: seven
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
@@ -350,9 +352,9 @@ engine, such as a nesting limit) is listed under the verdict but does not
 gate.
 
 The instruction ratio gates 2 KB cells too; elapsed time does not decide the
-verdict. A baseline cell already
-twice as slow as its head stops being sampled after one round, since it cannot
-decide the ratio. The job summary carries the verdict and every cell; the JSON
+verdict. A baseline cell already twice as costly as its head may stop being
+sampled after one round; later head samples are compared with its available
+baseline samples. The job summary carries the verdict and every cell; the JSON
 run, the Markdown report and `verdict.json` are uploaded as the `perf-report`
 artifact. A failed nightly run creates or updates the issue
 "Perf gate: regression on <ref>" with the failures and the engine commit range
@@ -371,10 +373,12 @@ node --test perf/test-gate.mjs
 ```
 
 Hardware samples batch three calls by default; a previously slow call takes one.
-The count is divided by calls in that batch. Callgrind measures one call per round
-and runs the six engine sides concurrently to stay within the nightly job budget.
-Both paths warm the driver before the
-counted calls.
+The count is divided by calls in that batch. Callgrind measures one call per round,
+caps the run at two rounds, and runs the six engine sides concurrently to stay
+within the nightly job budget.
+Both paths warm the driver before counted calls. Callgrind measures 2 KB
+members of each document family first, warming those JavaScript paths ten
+times and larger cells once.
 The fallback builds a small C counter helper on demand. The JavaScript addon,
 PHP FFI call, and Rust dynamic call place Callgrind client requests around the
 engine operation. The nightly probes `perf` and tries a permitted kernel

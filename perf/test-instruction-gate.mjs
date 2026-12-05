@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { verdict } from './gate.mjs'
+import { cells, orderForWarmup, verdict } from './gate.mjs'
 
 const config = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'config.json'), 'utf8'))
 const sample = (op, file, engine, side, count, ms) => ({
@@ -10,6 +10,11 @@ const sample = (op, file, engine, side, count, ms) => ({
   value: { op, file, engine: `${engine}-${side}`, instructions: [count, count, count], ns: [ms * 1e6, ms * 1e6, ms * 1e6] },
 })
 const make = (...items) => ({ metric: 'instructions', config, cells: Object.fromEntries(items.map(x => [x.key, x.value])) })
+
+test('small corpus cells warm each document shape before large cells', () => {
+  const selected = orderForWarmup(cells(['prose-128k.crv', 'prose-32k.crv', 'prose-2k.crv', 'prose-8k.crv'], { ops: ['parse'] }))
+  assert.deepEqual(selected.map(c => c.src), ['prose-2k.crv', 'prose-8k.crv', 'prose-32k.crv', 'prose-128k.crv'])
+})
 
 test('a 15 percent instruction increase fails exactly its cell', () => {
   const normal = [sample('parse', 'prose-8k.crv', 'js', 'base', 1e6, 2), sample('parse', 'prose-8k.crv', 'js', 'head', 1e6, 9)]

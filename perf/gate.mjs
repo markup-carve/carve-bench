@@ -6,6 +6,12 @@ export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'i
 // Document name of a corpus file: `table-128k.crv` -> `table`, `real-conformance.crv` -> `conformance`.
 export const shape = f => f.replace(/\.crv$/, '').replace(/^real-/, '').replace(/-\d+k$/, '')
 
+// Measure short members of a document family first so their warm calls prime shared engine paths.
+export const orderForWarmup = list => {
+  const size = f => +(f.match(/-(\d+)k\.crv$/)?.[1] || Infinity)
+  return [...list].sort((a, b) => shape(a.src).localeCompare(shape(b.src)) || size(a.src) - size(b.src) || a.src.localeCompare(b.src))
+}
+
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.
 export function cells(files, { ops = OPS, docs } = {}) {
   const out = []
