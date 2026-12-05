@@ -31,6 +31,16 @@ test('2 KB instruction regressions gate even when the call is under 0.5 ms', () 
   assert.equal(v.failures[0].doc, 'prose-2k')
 })
 
+test('paired rounds resist one baseline runtime spike', () => {
+  const head = sample('parse', 'prose-8k.crv', 'js', 'head', 3e6, 1)
+  const base = sample('parse', 'prose-8k.crv', 'js', 'base', 3e6, 1)
+  head.value.instructions = [3.8e6, 3.1e6, 3.6e6]
+  base.value.instructions = [3.2e6, 3.2e6, 5.6e6]
+  const v = verdict(make(head, base))
+  assert.equal(v.pass, true)
+  assert.ok(v.rows[0].js.ratio < 1)
+})
+
 test('instruction growth above 1.2 still fails after confirmation', () => {
   const run = make(sample('fmt', 'table-32k.crv', 'rs', 'head', 1e6, 3), sample('fmt', 'table-128k.crv', 'rs', 'head', 6e6, 12))
   run.growthRemeasure = { 'fmt|table-32k.crv|rs': { rounds: 3, instructions: { head32: [1e6, 1e6, 1e6], head128: [6e6, 6e6, 6e6] } } }

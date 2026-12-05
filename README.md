@@ -340,7 +340,7 @@ the committed real documents in `perf/corpus/real/`.
 
 The run fails when any of these holds:
 
-- a head cell's median instruction count is more than 1.1x its baseline cell's;
+- a cell's median paired head/base instruction ratio is more than 1.1x;
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
   the baseline's own exponent, both taken from the fastest samples;
 - a head cell crashes, panics or times out.
@@ -371,8 +371,9 @@ node --test perf/test-gate.mjs
 ```
 
 Hardware samples batch three calls by default; a previously slow call takes one.
-The count is divided by calls in that batch. Callgrind uses one call in each of two interleaved rounds
-to stay within the nightly job budget. Both paths warm the driver before the
+The count is divided by calls in that batch. Callgrind measures one call per round
+and runs the six engine sides concurrently to stay within the nightly job budget.
+Both paths warm the driver before the
 counted calls.
 
 ### bench-cells: gate cells against a local checkout

@@ -19,7 +19,7 @@ const mode = opt('counter') || available()
 if (!['perf', 'callgrind'].includes(mode)) throw new Error(`unknown counter ${mode}`)
 const counter = new Counter(mode, path.join(work, 'counts'))
 const setup = JSON.parse(fs.readFileSync(path.join(work, 'setup.json'), 'utf8'))
-const rounds = mode === 'callgrind' ? Math.min(2, +opt('rounds', config.run.rounds)) : +opt('rounds', config.run.rounds)
+const rounds = +opt('rounds', config.run.rounds)
 const per = +opt('reps', config.run.reps), filter = opt('filter', '')
 const { slowSeconds, settleFactor } = config.run
 const list = name => opt(name) ? opt(name).split(',').map(s => s.trim()).filter(Boolean) : undefined
@@ -81,23 +81,24 @@ const res = { started: new Date().toISOString(), metric: 'instructions', counter
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
+async function sample(e, c, r) {
+  const key = `${c.op}|${c.src}|${e}`
+  if (skip.has(key)) return
+  const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? (e.startsWith('js-') ? 10 : 1) : 0 })
+  if (warm.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: warm.err, ns: [], instructions: [] }; return }
+  const previous = res.cells[key]?.ns?.at(-1)
+  const reps = mode === 'callgrind' || previous && previous > slowSeconds * 1e9 ? 1 : per
+  const a = await counter.measure(e, drivers[e], { op: c.op, file: c.file, reps, warm: 0 })
+  const cell = res.cells[key] ??= { op: c.op, file: c.src, engine: e, ns: [], instructions: [] }
+  if (a.err) { skip.add(key); cell.err = a.err; return }
+  cell.ns.push(a.ns.reduce((sum, n) => sum + n, 0) / reps)
+  cell.instructions.push(a.instructions)
+}
 for (let r = 0; r < rounds; r++) {
   for (const [ci, c] of cells.entries()) {
     const order = names.map((_, i) => names[(i + r + ci) % names.length])
-    for (const e of order) {
-      const key = `${c.op}|${c.src}|${e}`
-      if (skip.has(key)) continue
-      const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? (e.startsWith('js-') ? 10 : 1) : 0 })
-      if (warm.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: warm.err, ns: [], instructions: [] }; continue }
-      // Small batches amortize the IPC and counter control work. Slow operations get one call.
-      const previous = res.cells[key]?.ns?.at(-1)
-      const reps = mode === 'callgrind' || previous && previous > slowSeconds * 1e9 ? 1 : per
-      const a = await counter.measure(e, drivers[e], { op: c.op, file: c.file, reps, warm: 0 })
-      const cell = res.cells[key] ??= { op: c.op, file: c.src, engine: e, ns: [], instructions: [] }
-      if (a.err) { skip.add(key); cell.err = a.err; continue }
-      cell.ns.push(a.ns.reduce((sum, n) => sum + n, 0) / reps)
-      cell.instructions.push(a.instructions)
-    }
+    if (mode === 'callgrind') await Promise.all(order.map(e => sample(e, c, r)))
+    else for (const e of order) await sample(e, c, r)
     // A base cell already settleFactor x slower than its head cannot decide the ratio; stop sampling it.
     for (const eng of ['js', 'php', 'rs']) {
       const h = res.cells[`${c.op}|${c.src}|${eng}-head`], b = res.cells[`${c.op}|${c.src}|${eng}-base`]
