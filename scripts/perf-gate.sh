@@ -8,7 +8,7 @@ if [[ $# -lt 3 || $# -gt 4 ]]; then
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 work="$root/perf/.work/local-$(date +%s)-$$"
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/var/tmp/cargo-shared/carve-rs-bench}
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/var/tmp/cargo-shared/carve-rs}
 export CARGO_BUILD_JOBS=4
 node "$root/perf/setup.mjs" --js "$1" --php "$2" --rs "$3" --work "$work" --keep-deps
 node "$root/perf/orch.mjs" "$work/run.json" --work "$work" --rounds "${4:-3}"
