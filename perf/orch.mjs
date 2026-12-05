@@ -54,7 +54,9 @@ function start(name) {
   })
   d.pulse = () => p.stdin.write('P\n')
   d.ask = async (req, hooks = {}) => {
-    const t = setTimeout(() => { d.timedOut = true; p.kill('SIGKILL') }, 60000 * Math.max(1, req.reps + (req.warm || 0)))
+    // Valgrind multiplies elapsed time; keep a bounded timeout without calling that an engine hang.
+    const deadline = mode === 'callgrind' ? 240000 : 60000
+    const t = setTimeout(() => { d.timedOut = true; p.kill('SIGKILL') }, deadline * Math.max(1, req.reps + (req.warm || 0)))
     const line = () => new Promise(resolve => d.waiters.push(resolve))
     try {
       const first = line()
@@ -79,7 +81,7 @@ for (const n of Object.keys(ENGINES)) drivers[n] = start(n)
 const files = fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)).sort()
 const cells = orderForWarmup(select(files, { ops: list('ops'), docs: list('docs') }))
 if (!cells.length) throw new Error('no cells selected')
-const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), load: [os.loadavg()], cells: {} }
+const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), files, load: [os.loadavg()], cells: {} }
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }

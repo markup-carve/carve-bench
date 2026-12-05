@@ -340,7 +340,9 @@ the run and job summary as information only. Ops: `parse`, `render`, `ext` (ever
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
 
-The run fails when any of these holds:
+The nightly splits operations across eight parallel runners, then combines their
+cell data into one verdict. The merge checks that every engine ref matches before
+the gate compares the combined run. The run fails when any of these holds:
 
 - a cell's median paired head/base instruction ratio is more than 1.1x;
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
@@ -378,7 +380,8 @@ caps the run at two rounds, and runs the six engine sides concurrently to stay
 within the nightly job budget.
 Both paths warm the driver before counted calls. Callgrind measures 2 KB
 members of each document family first, warming those JavaScript paths ten
-times and larger cells once.
+times and larger cells once. Its per-call timeout allows for instrumentation
+overhead while still failing stalled operations.
 The fallback builds a small C counter helper on demand. The JavaScript addon,
 PHP FFI call, and Rust dynamic call place Callgrind client requests around the
 engine operation. The nightly probes `perf` and tries a permitted kernel
