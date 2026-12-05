@@ -46,6 +46,16 @@ test('paired rounds resist one baseline runtime spike', () => {
   assert.ok(v.rows[0].js.ratio < 1)
 })
 
+test('three rounds resist one Callgrind garbage collection spike in head', () => {
+  const head = sample('parse', 'chat-2k.crv', 'js', 'head', 14e6, 1)
+  const base = sample('parse', 'chat-2k.crv', 'js', 'base', 14e6, 1)
+  head.value.instructions = [14.4e6, 81.3e6, 14.5e6]
+  base.value.instructions = [14.4e6, 14.8e6, 14.6e6]
+  const v = verdict(make(head, base))
+  assert.equal(v.pass, true)
+  assert.ok(v.rows[0].js.ratio < 1.1)
+})
+
 test('a stopped baseline uses the median of all head samples', () => {
   const head = sample('parse', 'prose-8k.crv', 'js', 'head', 100, 1)
   const base = sample('parse', 'prose-8k.crv', 'js', 'base', 210, 1)

@@ -21,7 +21,7 @@ const counter = new Counter(mode, path.join(work, 'counts'))
 const setup = JSON.parse(fs.readFileSync(path.join(work, 'setup.json'), 'utf8'))
 const requestedRounds = +opt('rounds', config.run.rounds)
 if (!Number.isInteger(requestedRounds) || requestedRounds < 1) throw new Error('--rounds must be a positive integer')
-const rounds = mode === 'callgrind' ? Math.min(requestedRounds, 2) : requestedRounds
+const rounds = requestedRounds
 const per = +opt('reps', config.run.reps), filter = opt('filter', '')
 const { slowSeconds, settleFactor } = config.run
 const list = name => opt(name) ? opt(name).split(',').map(s => s.trim()).filter(Boolean) : undefined

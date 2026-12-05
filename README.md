@@ -376,12 +376,11 @@ node --test perf/test-gate.mjs
 ```
 
 Hardware samples batch three calls by default; a previously slow call takes one.
-The count is divided by calls in that batch. Callgrind measures one call per round,
-caps the run at two rounds, and runs the six engine sides concurrently to stay
-within the nightly job budget.
-Both paths warm the driver before counted calls. Callgrind measures 2 KB
-members of each document family first, warming those JavaScript paths ten
-times and larger cells once. Its per-call timeout allows for instrumentation
+The count is divided by calls in that batch. Callgrind measures one call per round
+and runs the six engine sides concurrently to stay within the nightly job budget.
+Both paths warm the driver before counted calls and measure 2 KB members of each
+document family first, warming those JavaScript paths ten times and larger cells
+once. Callgrind's per-call timeout allows for instrumentation
 overhead while still failing stalled operations.
 The harness builds a small C counter helper on demand. The JavaScript addon,
 PHP FFI call, and Rust dynamic call bracket the engine operation for both
