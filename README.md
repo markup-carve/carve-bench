@@ -347,7 +347,8 @@ the gate compares the combined run. The run fails when any of these holds:
 
 - a cell's median paired head/base instruction ratio is more than 1.1x;
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
-  the baseline's own exponent, both taken from the fastest samples;
+  the baseline's own exponent in both trimmed and fastest-call estimates,
+  confirmed by another interleaved measurement;
 - a head cell crashes, panics or times out.
 
 A head error that is a deliberate refusal (an exception or `Err` from the
