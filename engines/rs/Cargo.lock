@@ -28,33 +28,11 @@ name = "carve-bench-rs"
 version = "0.0.0"
 dependencies = [
  "carve-lang 0.1.14",
- "carve-lang 0.1.14 (registry+https://github.com/rust-lang/crates.io-index)",
+ "carve-lang 0.2.0",
  "comrak",
  "jotdown",
  "pulldown-cmark",
  "serde_json",
-]
-
-[[package]]
-name = "carve-lang"
-version = "0.1.14"
-dependencies = [
- "aho-corasick",
- "bumpalo",
- "caseless",
- "comrak",
- "entities",
- "finl_unicode",
- "html5ever 0.40.1",
- "libc",
- "markup5ever_rcdom 0.40.1+unofficial",
- "regex",
- "regex-syntax",
- "serde",
- "serde_json",
- "typed-arena",
- "unicode-normalization",
- "zmij",
 ]
 
 [[package]]
@@ -72,6 +50,29 @@ dependencies = [
  "serde_json",
  "smallvec",
  "unicode-normalization",
+]
+
+[[package]]
+name = "carve-lang"
+version = "0.2.0"
+dependencies = [
+ "aho-corasick",
+ "bumpalo",
+ "caseless",
+ "comrak",
+ "entities",
+ "finl_unicode",
+ "html5ever 0.40.1",
+ "libc",
+ "markup5ever_rcdom 0.40.1+unofficial",
+ "regex",
+ "regex-syntax",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "typed-arena",
+ "unicode-normalization",
+ "zmij",
 ]
 
 [[package]]
@@ -510,6 +511,9 @@ name = "smallvec"
 version = "1.16.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "string_cache"

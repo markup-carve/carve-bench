@@ -21,7 +21,6 @@ from) and **parse plus HTML**. Each is given in microseconds per document and in
 engine's own input (1 MB = 10^6 bytes). The tables here show MB/s from the median; every median
 and minimum in microseconds is in [`results/RESULTS.md`](results/RESULTS.md), every sample in the
 JSON files next to it. A third measure compares the Carve 0.2 and 0.1 default calls.
-The committed tables below predate that measure; a new full run will add its numbers.
 
 Documents (see [`documents/SOURCE.md`](documents/SOURCE.md)): the four document triples of carve-js
 `next2`, each in Carve (`.crv`), Markdown (`.md`) and Djot (`.dj`) with the same content, and a
@@ -91,89 +90,89 @@ HTML equals the engine's one-call output. The records are the `route` fields of 
 
 <!-- results:start -->
 
-Measured 2026-12-03T00:24:30.352Z to 2026-12-03T00:34:49.510Z on AMD Ryzen 9 PRO 7940HS w/ Radeon 780M Graphics (16 threads), Linux 7.0.0-42-generic. v22.22.2, PHP 8.5.13, rustc 1.97.1 (8bab26f4f 2026-07-14). Harness commit `1a5949bdac6173b18aadd768b06ebe46ee01de87`. Engine commits: carve-js `28f96358f97cfb2eed80d93e84903bb362bf2d43`, carve-rs `eef16d619025984c9a866f679d558e87ee8718d3`, carve-php `641d7d4c14170ad9b38f11f0b035c72d94321521`, carve-js-0.1 `794d96425355a309765c5ca254ee4f19b6bacfca`, carve-rs-0.1 `0a56283f1e745643bc78cdd6fb11ac7344fb88c7`, carve-php-0.1 `540daa81c1afb562cd5980c89f9cddf53bfb4fb8`, djot.js-main `fd0c3af998bc33dd2ba25f63186c556ba902cdc6`. Load average at start 6.08, 4.3, 3.61, at end 3.72, 4.07, 3.89.
+Measured 2026-12-05T00:27:38.471Z to 2026-12-05T00:37:48.675Z on AMD Ryzen 9 PRO 7940HS w/ Radeon 780M Graphics (16 threads), Linux 7.0.0-42-generic. v22.22.2, PHP 8.5.13, rustc 1.97.1 (8bab26f4f 2026-07-14). Harness commit `419d626734a7e015fe7b276ef6de6675a242a216`. Engine commits: carve-js `fc8cca6d3563d386087542dac097d4b1c020b2cc`, carve-rs `74f3af6b1b4a228555e52029e556a1579d557c59`, carve-php `fb0f83e82be9c780810c3625022c67361e889140`, carve-js-0.1 `794d96425355a309765c5ca254ee4f19b6bacfca`, carve-rs-0.1 `0a56283f1e745643bc78cdd6fb11ac7344fb88c7`, carve-php-0.1 `540daa81c1afb562cd5980c89f9cddf53bfb4fb8`, djot.js-main `fd0c3af998bc33dd2ba25f63186c556ba902cdc6`. Load average at start 6.43, 5.29, 4.33, at end 3.25, 4.12, 4.27.
 
 ### Parse plus HTML, normal path
 
 | JavaScript: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 14.0 | 29.6 | 19.0 | 22.6 | 12.7 |
-| Carve 0.1 | 0.6 | 6.9 | 2.1 | 2.0 | 1.0 |
-| markdown-it (token list) | 7.1 | 18.0 | 12.5 | 15.1 | 7.8 |
-| commonmark.js | 15.4 | 45.5 | 32.9 | 32.8 | 10.9 |
-| djot.js | 5.6 | 20.6 | 11.4 | 16.6 | 7.9 |
-| djot.js main (unreleased) | 12.4 | 39.0 | 20.4 | 27.4 | 12.6 |
+| Carve 0.2 | 13.7 | 32.6 | 20.1 | 23.6 | 13.4 |
+| Carve 0.1 | 0.6 | 7.3 | 2.0 | 1.9 | 1.1 |
+| markdown-it (token list) | 7.0 | 17.9 | 11.3 | 14.0 | 7.9 |
+| commonmark.js | 15.8 | 44.8 | 36.0 | 32.0 | 11.2 |
+| djot.js | 5.8 | 21.7 | 12.0 | 16.9 | 7.6 |
+| djot.js main (unreleased) | 13.2 | 41.1 | 20.8 | 31.0 | 13.0 |
 
 | Rust: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 38.1 | 84.0 | 64.7 | 62.9 | 27.3 |
-| Carve 0.1 | 9.1 | 35.8 | 31.4 | 9.0 | 2.6 |
-| pulldown-cmark (no tree) | 134.0 | 278.2 | 242.5 | 224.5 | 167.0 |
-| comrak | 58.4 | 128.4 | 109.3 | 105.8 | 55.2 |
-| comrak + extensions | 47.1 | 109.4 | 80.8 | 77.8 | 33.0 |
-| jotdown (no tree) | 52.7 | 109.8 | 85.2 | 98.7 | 68.2 |
+| Carve 0.2 | 38.2 | 85.7 | 64.9 | 63.2 | 30.8 |
+| Carve 0.1 | 8.4 | 34.9 | 30.2 | 9.2 | 2.6 |
+| pulldown-cmark (no tree) | 132.4 | 275.1 | 232.9 | 209.6 | 161.6 |
+| comrak | 57.8 | 129.7 | 107.1 | 103.8 | 47.4 |
+| comrak + extensions | 48.4 | 106.5 | 82.0 | 77.3 | 35.5 |
+| jotdown (no tree) | 51.7 | 115.6 | 87.8 | 102.0 | 67.7 |
 
 | PHP, JIT off: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 2.0 | 6.1 | 4.1 | 5.8 | 2.2 |
-| Carve 0.1 | 0.3 | 3.1 | 1.1 | 1.6 | 0.4 |
-| league/commonmark GFM | 1.2 | 3.6 | 2.3 | 3.2 | 1.6 |
-| php-collective/djot | 2.1 | 5.8 | 3.9 | 4.9 | 2.3 |
+| Carve 0.2 | 2.1 | 6.1 | 4.4 | 5.6 | 2.4 |
+| Carve 0.1 | 0.3 | 3.3 | 1.1 | 1.5 | 0.4 |
+| league/commonmark GFM | 1.2 | 3.2 | 2.2 | 3.2 | 1.7 |
+| php-collective/djot | 2.3 | 5.9 | 3.8 | 5.5 | 2.3 |
 
 | PHP, opcache.jit=tracing: parse plus HTML, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 2.3 | 10.3 | 7.0 | 8.4 | 2.9 |
-| Carve 0.1 | 0.4 | 3.3 | 1.2 | 1.7 | 0.4 |
-| league/commonmark GFM | 1.2 | 3.4 | 2.3 | 3.4 | 1.6 |
-| php-collective/djot | 2.2 | 5.7 | 3.7 | 5.1 | 2.3 |
+| Carve 0.2 | 3.1 | 10.6 | 6.3 | 8.5 | 2.9 |
+| Carve 0.1 | 0.3 | 3.5 | 1.2 | 1.8 | 0.5 |
+| league/commonmark GFM | 1.2 | 3.7 | 2.4 | 3.3 | 1.7 |
+| php-collective/djot | 2.2 | 6.0 | 3.8 | 5.1 | 2.3 |
 
 ### Parse to tree
 
 | JavaScript: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 14.0 | 33.5 | 21.1 | 24.9 | 13.0 |
-| Carve 0.1 | 0.6 | 8.2 | 1.5 | 2.4 | 1.2 |
-| markdown-it (token list) | 7.8 | 18.5 | 13.6 | 16.0 | 8.2 |
-| commonmark.js | 24.8 | 63.1 | 49.6 | 49.3 | 17.3 |
-| djot.js | 7.2 | 22.6 | 12.8 | 19.0 | 9.4 |
-| djot.js main (unreleased) | 16.5 | 54.9 | 28.7 | 41.9 | 18.0 |
+| Carve 0.2 | 13.1 | 32.9 | 19.4 | 23.1 | 14.1 |
+| Carve 0.1 | 0.6 | 7.9 | 1.6 | 2.2 | 1.3 |
+| markdown-it (token list) | 8.0 | 18.7 | 12.1 | 14.9 | 7.9 |
+| commonmark.js | 25.3 | 64.8 | 49.4 | 47.8 | 18.4 |
+| djot.js | 7.3 | 26.1 | 13.2 | 20.3 | 9.1 |
+| djot.js main (unreleased) | 17.6 | 51.9 | 28.4 | 42.5 | 17.6 |
 
 | Rust: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 51.3 | 100.1 | 92.3 | 91.5 | 40.4 |
-| Carve 0.2, no resolve | 64.3 | 119.1 | 112.6 | 120.8 | 75.5 |
-| Carve 0.1 | 10.2 | 45.6 | 41.1 | 11.6 | 3.4 |
-| pulldown-cmark (no tree) | 134.7 | 308.0 | 272.2 | 244.0 | 168.0 |
-| comrak | 74.4 | 167.7 | 141.4 | 126.2 | 86.5 |
-| comrak + extensions | 65.4 | 151.7 | 111.4 | 105.6 | 50.9 |
-| jotdown (no tree) | 54.3 | 125.2 | 92.3 | 117.5 | 69.3 |
+| Carve 0.2 | 51.5 | 100.5 | 88.9 | 93.5 | 46.8 |
+| Carve 0.2, no resolve | 64.1 | 121.1 | 109.1 | 123.7 | 76.0 |
+| Carve 0.1 | 9.6 | 42.2 | 39.8 | 11.3 | 3.4 |
+| pulldown-cmark (no tree) | 131.5 | 301.7 | 259.6 | 241.8 | 161.5 |
+| comrak | 74.5 | 167.9 | 136.7 | 126.9 | 84.8 |
+| comrak + extensions | 65.3 | 145.5 | 107.6 | 103.6 | 46.5 |
+| jotdown (no tree) | 58.2 | 133.6 | 99.3 | 124.8 | 72.1 |
 
 | PHP, JIT off: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 2.4 | 7.2 | 5.3 | 7.1 | 3.5 |
-| Carve 0.1 | 0.4 | 5.4 | 1.5 | 2.0 | 0.6 |
-| league/commonmark GFM | 1.5 | 4.5 | 2.8 | 3.9 | 2.1 |
-| php-collective/djot | 2.7 | 7.4 | 4.3 | 5.8 | 3.9 |
+| Carve 0.2 | 2.4 | 7.3 | 5.7 | 7.7 | 3.7 |
+| Carve 0.1 | 0.4 | 5.3 | 1.4 | 2.0 | 0.6 |
+| league/commonmark GFM | 1.4 | 4.2 | 2.6 | 3.8 | 2.1 |
+| php-collective/djot | 2.8 | 7.7 | 4.9 | 6.4 | 3.9 |
 
 | PHP, opcache.jit=tracing: parse to tree, MB/s | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| Carve 0.2 | 2.9 | 12.8 | 8.5 | 11.0 | 4.9 |
-| Carve 0.1 | 0.4 | 5.5 | 1.6 | 2.4 | 0.7 |
-| league/commonmark GFM | 1.4 | 4.3 | 2.8 | 3.8 | 2.1 |
-| php-collective/djot | 2.8 | 7.0 | 4.7 | 6.5 | 4.0 |
+| Carve 0.2 | 3.5 | 14.1 | 8.3 | 11.4 | 4.9 |
+| Carve 0.1 | 0.4 | 6.4 | 1.7 | 2.5 | 0.7 |
+| league/commonmark GFM | 1.4 | 4.3 | 2.9 | 3.8 | 2.1 |
+| php-collective/djot | 2.9 | 7.4 | 4.8 | 6.6 | 3.9 |
 
 ### Carve 0.2 against Carve 0.1 (speed ratio of the medians, above 1x means 0.2 is faster)
 
 | Lane | Measure | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|---|--:|--:|--:|--:|--:|
-| JavaScript | parse to tree | 24.01x | 4.09x | 14.00x | 10.23x | 10.72x |
-| JavaScript | parse plus HTML | 24.29x | 4.26x | 9.06x | 11.27x | 12.74x |
-| Rust | parse to tree | 5.05x | 2.20x | 2.24x | 7.91x | 12.05x |
-| Rust | parse plus HTML | 4.19x | 2.35x | 2.06x | 6.96x | 10.29x |
-| PHP, JIT off | parse to tree | 6.10x | 1.34x | 3.57x | 3.53x | 5.83x |
-| PHP, JIT off | parse plus HTML | 6.13x | 1.96x | 3.73x | 3.61x | 5.54x |
-| PHP, opcache.jit=tracing | parse to tree | 6.53x | 2.33x | 5.17x | 4.65x | 7.26x |
-| PHP, opcache.jit=tracing | parse plus HTML | 6.47x | 3.11x | 6.05x | 4.83x | 7.72x |
+| JavaScript | parse to tree | 20.68x | 4.17x | 12.23x | 10.68x | 10.78x |
+| JavaScript | parse plus HTML | 21.24x | 4.47x | 10.16x | 12.39x | 12.30x |
+| Rust | parse to tree | 5.38x | 2.38x | 2.23x | 8.26x | 13.70x |
+| Rust | parse plus HTML | 4.53x | 2.45x | 2.15x | 6.89x | 11.77x |
+| PHP, JIT off | parse to tree | 6.76x | 1.38x | 3.96x | 3.83x | 6.20x |
+| PHP, JIT off | parse plus HTML | 6.74x | 1.86x | 4.06x | 3.65x | 5.93x |
+| PHP, opcache.jit=tracing | parse to tree | 7.98x | 2.20x | 4.99x | 4.57x | 6.83x |
+| PHP, opcache.jit=tracing | parse plus HTML | 8.84x | 3.02x | 5.22x | 4.82x | 6.46x |
 
 ### Default call: Carve 0.2 against Carve 0.1, shortcuts on
 
@@ -181,10 +180,10 @@ Speed ratio of the medians (0.1 time / 0.2 time; above 1x means 0.2 is faster).
 
 | Lane | commonmark-core | prose | lists-tables | reference-heavy | 1mb |
 |---|--:|--:|--:|--:|--:|
-| JavaScript | 1.72x | 2.53x | 9.28x | 9.64x | 11.40x |
-| Rust | 4.64x | 2.41x | 2.22x | 5.52x | 8.30x |
-| PHP, JIT off | 2.34x | 1.67x | 3.63x | 3.45x | 5.30x |
-| PHP, opcache.jit=tracing | 2.45x | 2.89x | 5.53x | 4.97x | 6.83x |
+| JavaScript | 1.75x | 2.65x | 9.68x | 10.52x | 12.65x |
+| Rust | 4.62x | 2.54x | 2.27x | 5.65x | 8.92x |
+| PHP, JIT off | 2.32x | 1.86x | 3.76x | 3.55x | 5.65x |
+| PHP, opcache.jit=tracing | 2.38x | 2.47x | 5.16x | 3.85x | 6.37x |
 
 JavaScript: Carve 0.2 `render(src)`; Carve 0.1 `carveToHtml(src)`.
 
@@ -235,40 +234,33 @@ Byte-identical to the same version's tree-route HTML:
 
 <!-- results:end -->
 
-### Reading the results (run of 2026-12-01)
+### Reading the results (run of 2026-12-05)
 
-- **JavaScript.** Carve 0.2 is faster than Carve 0.1 on every document, 4.2x to 23x. It is faster
-  than markdown-it (which builds no tree) and djot.js everywhere, 1.3x to 2.2x for parse plus HTML.
-  commonmark.js parses 1.2x to 2.5x faster than Carve 0.2 and is 1.2x to 1.9x faster to HTML on four
+- **JavaScript.** Carve 0.2 is faster than Carve 0.1 on every document, 4.2x to 21x. It is faster
+  than markdown-it (which builds no tree) and djot.js everywhere, 1.4x to 2.4x for parse plus HTML.
+  commonmark.js parses 1.3x to 2.6x faster than Carve 0.2 and is 1.2x to 1.8x faster to HTML on four
   of five documents (Carve 0.2 leads on `1mb`); commonmark.js reads no tables or footnotes.
-- **Rust.** Carve 0.2 is faster than Carve 0.1 on every document for parse plus HTML:
-  `commonmark-core` 4.5x, `prose` 2.3x, `lists-tables` 2.0x, `reference-heavy` 7.0x, `1mb` 8.6x.
-  Of the peers, only comrak builds a tree. In its default configuration it is 1.4x to 1.7x faster
+- **Rust.** Carve 0.2 is faster than Carve 0.1 on every document, 2.2x to 12x for parse plus HTML.
+  Of the peers, only comrak builds a tree. In its default configuration it is 1.5x to 1.6x faster
   than Carve 0.2. With tables, footnotes, task lists, strikethrough and heading ids switched on
-  ("comrak + extensions"), which is closer to what Carve reads, it is 1.1x to 1.25x faster.
-  pulldown-cmark (3.4x to 7.5x) and jotdown (1.4x to 3.1x) build no tree; both lead most on `1mb`.
+  ("comrak + extensions"), which is closer to what Carve reads, it is 1.15x to 1.3x faster.
+  pulldown-cmark (3.2x to 5.2x) and jotdown (1.4x to 2.2x) build no tree; both lead most on `1mb`.
 - **What the resolve step costs (Rust).** "Carve 0.2, no resolve" is the parse without the resolve
   step (references, heading ids, footnote and caption numbers, sections); it is in the parse tables
-  only. Resolve takes 19% to 30% of the parse time on the four small documents and 54% on `1mb`.
-  Without it, Carve 0.2 parses faster than comrak with extensions on four documents and 10% slower
-  on `prose`.
-- **PHP.** Carve 0.2 is faster than Carve 0.1 everywhere, least on `prose` (1.6x to 2.9x). Unlike
-  the run of 16 November, the tracing JIT now helps Carve 0.2: 1.2x to 1.5x for parse plus HTML.
-  Carve 0.2 is faster than league/commonmark everywhere (1.5x to 3.1x). Against php-collective/djot,
-  with the JIT off, it is faster to HTML on `prose`, `lists-tables` and `reference-heavy` and slower
-  on `commonmark-core` and `1mb`; with the tracing JIT it is level or faster on all but `1mb`.
-- **The 0.2 engines against each other.** Rust is 1.6x to 3.0x faster than JavaScript for parse
-  plus HTML. PHP with the JIT off is 3.8x to 6.8x slower than JavaScript and 8.9x to 18x slower
+  only. Resolve takes 17% to 24% of the parse time on the four small documents and 38% on `1mb`.
+  Without it, Carve 0.2 parses faster than comrak with extensions on three documents, about level on
+  `commonmark-core` and 17% slower on `prose`.
+- **PHP.** Carve 0.2 is faster than Carve 0.1 everywhere, least on `prose` (1.4x to 3.0x). The tracing
+  JIT makes Carve 0.2 1.2x to 1.7x faster for parse plus HTML. Carve 0.2 is faster than
+  league/commonmark everywhere (1.4x to 3.3x). Against php-collective/djot it is level or up to 1.2x
+  faster to HTML with the JIT off, except on `commonmark-core` (9% slower), and 1.3x to 1.8x faster
+  with the tracing JIT.
+- **The 0.2 engines against each other.** Rust is 2.3x to 3.2x faster than JavaScript for parse
+  plus HTML. PHP with the JIT off is 4.2x to 6.5x slower than JavaScript and 11x to 18x slower
   than Rust.
-- **Against the run of 16 November.** The peers measured 5% to 20% slower this time (load average 3
-  to 4 against 1 to 1.5), so absolute numbers are not comparable across the two runs. Measured
-  against comrak in the same run, Carve 0.2 in Rust gained on the four small documents (for
-  example `lists-tables`, 0.53 of comrak's speed then, 0.66 now) and lost ground on `1mb` for parse plus HTML (0.71 of comrak's speed then, 0.59 now).
-- **Context for the large JavaScript ratios.** Carve 0.1's public tree route is much slower than
-  its fast path: a spot check on `commonmark-core` gave about 4 ms for `carveToHtml` and 50 to 75
-  ms for `parse` plus `renderHtml`. Carve 0.2's normal path is therefore faster than 0.1's tree
-  route but not faster than 0.1's fast path on that document. This is a single unrepeated
-  measurement from the earlier run.
+- **Default calls.** The large JavaScript ratios come from Carve 0.1's slow tree route. With each
+  version's shortcuts on, Carve 0.2 is still faster on every document: 1.8x to 13x in JavaScript, 2.3x
+  to 8.9x in Rust and 1.9x to 6.4x in PHP.
 
 ## Charts
 
@@ -409,10 +401,9 @@ live there too.
   earlier run under heavy load gave the same order of engines with lower numbers throughout; the
   ratios between engines measured in the same round move less than the absolute numbers.
 - **The 0.1 and 0.2 HTML do not agree on `commonmark-core`** (and so on `1mb`, which contains it):
-  0.1 renders its lists as loose lists with a `<p>` in each item and `---` as `<hr>`, 0.2 renders
-  tight items and a paragraph. 600 against 450 paragraphs, 25%. The other element counts agree
-  exactly. The speed numbers of these two documents compare engines that do not produce the same
-  HTML.
+  0.1 renders its lists as loose lists with a `<p>` in each item, 0.2 renders tight items, so 600
+  against 300 paragraphs. The other element counts agree exactly. The speed numbers of these two
+  documents compare engines that do not produce the same HTML.
 - **Three peers build no tree** (pulldown-cmark, jotdown, markdown-it): see "Not like for like" above.
 - **Peers run in their default configuration.** comrak and pulldown-cmark then read the GFM tables
   and footnotes of the `.md` documents as paragraphs, commonmark.js too, so on `lists-tables` and
@@ -420,13 +411,12 @@ live there too.
   preset has tables but no footnotes. league/commonmark runs its GFM converter (tables, no
   footnotes). The main branch enabled tables in comrak and pulldown-cmark; this branch does not.
 - **marked is not measured**: the main branch does not measure it.
-- **league/commonmark is 2.10.7**, not the 2.10.0 of the main branch: Composer refuses 2.10.0
-  because of two security advisories.
+- **league/commonmark is 2.10.11**, pinned in `engines/php/composer.lock`.
 - **Carve 0.1 in Rust** is built with its default features, which include the experimental event
   parser that `carve::parse` tries first. It returns the same full tree.
-- **The committed results are the run of 1 December 2026**, 7 rounds, with Carve 0.2 at the `main`
-  heads of carve-js, carve-rs and carve-php named in `pins.json` and Carve 0.1 at the releases
-  carve-js 0.1.17, carve-rs 0.1.14 and carve-php 0.1.18.
+- **The committed results are the run of 5 December 2026**, 7 rounds, with the Carve 0.2.0 releases
+  of carve-js, carve-rs and carve-php and Carve 0.1 at carve-js 0.1.17, carve-rs 0.1.14 and
+  carve-php 0.1.18. `pins.json` names the commits.
 
 ## What this branch removed
 
@@ -442,5 +432,4 @@ results.
 is the landing page, and the 0.1 site is kept as an archive under `0.1/`. The archive is built by
 the 0.1 site builder from a checkout of the `0.1` branch, taken from `CARVE_BENCH_ARCHIVE` or
 `.archive-0.1/`; without one, `0.1/` holds a page that links to the branch. See
-[`site/README.md`](site/README.md) for the browser tests. GitHub Pages still publishes the `0.1`
-branch until Carve 0.2.0 is released.
+[`site/README.md`](site/README.md) for the browser tests. GitHub Pages publishes `main`.
