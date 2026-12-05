@@ -26,18 +26,26 @@ export class Counter {
   }
 
   buildNative() {
-    const nodeRoot = path.resolve(path.dirname(process.execPath), '..')
-    const include = [path.join(nodeRoot, 'include/node'), '/usr/include/node'].find(p => fs.existsSync(path.join(p, 'node_api.h')))
-    if (!include) throw new Error('Node N-API headers are required for instruction counting')
-    const so = path.join(this.work, 'count.so'), addon = path.join(this.work, 'count.node')
+    const so = path.join(this.work, 'count.so')
     const flags = this.mode === 'callgrind' ? ['-DCALLGRIND'] : []
     execFileSync('cc', ['-O2', '-shared', '-fPIC', ...flags, '-o', so, source], { stdio: 'inherit' })
-    execFileSync('cc', ['-O2', '-shared', '-fPIC', ...flags, '-DNODE_ADDON', `-I${include}`, '-o', addon, source], { stdio: 'inherit' })
     process.env.PERF_COUNT_SO = so
+  }
+
+  buildNodeAddon() {
+    if (this.addonBuilt) return
+    const nodeRoot = path.resolve(path.dirname(process.execPath), '..')
+    const include = [path.join(nodeRoot, 'include/node'), '/usr/include/node'].find(p => fs.existsSync(path.join(p, 'node_api.h')))
+    if (!include) throw new Error('Node N-API headers are required for JavaScript instruction counting')
+    const addon = path.join(this.work, 'count.node')
+    const flags = this.mode === 'callgrind' ? ['-DCALLGRIND'] : []
+    execFileSync('cc', ['-O2', '-shared', '-fPIC', ...flags, '-DNODE_ADDON', `-I${include}`, '-o', addon, source], { stdio: 'inherit' })
     process.env.PERF_COUNT_NODE = addon
+    this.addonBuilt = true
   }
 
   driverCommand(name, cmd, args) {
+    if (cmd === 'node') this.buildNodeAddon()
     const driverArgs = [...(cmd === 'node' ? ['--jitless'] : []), ...(cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]
     return this.mode === 'callgrind'
       ? ['valgrind', ['--tool=callgrind', '--instr-atstart=no', `--callgrind-out-file=${path.join(this.work, `callgrind-${name}.%p`)}`, cmd, ...driverArgs]]
