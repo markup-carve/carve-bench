@@ -66,7 +66,7 @@ export function verdict(run) {
       }
       if (row[e].ratio === undefined) continue
       compared++
-      if (/-2k\.crv$/.test(f) && row[e].headMs !== undefined && row[e].headMs < MIN) { row[e].quiet = true; continue }
+      if (metric !== 'instructions' && /-2k\.crv$/.test(f) && row[e].headMs !== undefined && row[e].headMs < MIN) { row[e].quiet = true; continue }
       if (row[e].ratio > RATIO) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), head: hm, base: bm, value: row[e].ratio })
     }
     rows.push(row)

@@ -9,17 +9,33 @@ import { verdict } from './gate.mjs'
 
 const H = import.meta.dirname
 const config = JSON.parse(fs.readFileSync(path.join(H, 'config.json'), 'utf8'))
-const counter = new Counter('perf', fs.mkdtempSync(path.join(os.tmpdir(), 'perf-injection-')))
+const mode = process.argv[2] || 'perf'
+const counter = new Counter(mode, fs.mkdtempSync(path.join(os.tmpdir(), 'perf-injection-')))
 const drivers = {}
 for (const side of ['head', 'base']) {
-  const p = spawn('node', [path.join(H, 'drivers/drv-injection.mjs'), side], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const [cmd, args] = counter.driverCommand(`js-${side}`, 'node', [path.join(H, 'drivers/drv-injection.mjs'), side])
+  const p = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'inherit'] })
   const rl = readline.createInterface({ input: p.stdout })
   const pending = []
-  rl.on('line', line => pending.shift()(JSON.parse(line)))
-  drivers[side] = { p, ask: req => new Promise(resolve => { pending.push(resolve); p.stdin.write(JSON.stringify(req) + '\n') }) }
+  rl.on('line', line => pending.shift()(line))
+  const next = () => new Promise(resolve => pending.push(resolve))
+  drivers[side] = { p, pulse: () => p.stdin.write('P\n'), ask: async (req, hooks = {}) => {
+    const first = next()
+    p.stdin.write(JSON.stringify(req) + '\n')
+    const initial = await first
+    if (!req.measure || initial !== 'READY') return JSON.parse(initial)
+    await hooks.start()
+    const done = next()
+    p.stdin.write('G\n')
+    if (await done !== 'DONE') throw new Error('test driver did not finish')
+    await hooks.stop()
+    const last = next()
+    p.stdin.write('R\n')
+    return JSON.parse(await last)
+  } }
 }
 const run = { metric: 'instructions', config, cells: {} }
-for (let round = 0; round < 3; round++) {
+for (let round = 0; round < (mode === 'callgrind' ? 2 : 3); round++) {
   for (const [op, file] of [['parse', 'prose-8k.crv'], ['fmt', 'table-32k.crv']]) {
     for (const side of round % 2 ? ['base', 'head'] : ['head', 'base']) {
       const d = drivers[side], key = `${op}|${file}|js-${side}`

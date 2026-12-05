@@ -19,7 +19,7 @@ const mode = opt('counter') || available()
 if (!['perf', 'callgrind'].includes(mode)) throw new Error(`unknown counter ${mode}`)
 const counter = new Counter(mode, path.join(work, 'counts'))
 const setup = JSON.parse(fs.readFileSync(path.join(work, 'setup.json'), 'utf8'))
-const rounds = mode === 'callgrind' ? 1 : +opt('rounds', config.run.rounds)
+const rounds = mode === 'callgrind' ? Math.min(2, +opt('rounds', config.run.rounds)) : +opt('rounds', config.run.rounds)
 const per = +opt('reps', config.run.reps), filter = opt('filter', '')
 const { slowSeconds, settleFactor } = config.run
 const list = name => opt(name) ? opt(name).split(',').map(s => s.trim()).filter(Boolean) : undefined
@@ -43,18 +43,33 @@ function start(name) {
   const p = spawn(measuredCmd, measuredArgs, { stdio: ['pipe', 'pipe', 'inherit'] })
   const rl = readline.createInterface({ input: p.stdout })
   const d = { p, waiters: [] }
-  rl.on('line', l => { const w = d.waiters.shift(); if (w) w(JSON.parse(l)) })
+  rl.on('line', l => { const w = d.waiters.shift(); if (w) w(l) })
   p.on('exit', (code, sig) => {
-    for (const w of d.waiters.splice(0)) w({ err: d.timedOut ? 'timeout' : 'driver died' })
+    for (const w of d.waiters.splice(0)) w(JSON.stringify({ err: d.timedOut ? 'timeout' : 'driver died' }))
     if (closing) return
     console.error(`driver ${name} exited code ${code} signal ${sig}${d.timedOut ? ' (timeout)' : ''}, restarting`)
     drivers[name] = start(name)
   })
-  d.ask = req => new Promise(r => {
+  d.pulse = () => p.stdin.write('P\n')
+  d.ask = async (req, hooks = {}) => {
     const t = setTimeout(() => { d.timedOut = true; p.kill('SIGKILL') }, 60000 * Math.max(1, req.reps + (req.warm || 0)))
-    d.waiters.push(a => { clearTimeout(t); r(a) })
-    p.stdin.write(JSON.stringify(req) + '\n')
-  })
+    const line = () => new Promise(resolve => d.waiters.push(resolve))
+    try {
+      const first = line()
+      p.stdin.write(JSON.stringify(req) + '\n')
+      const initial = await first
+      if (!req.measure || initial !== 'READY') return JSON.parse(initial)
+      await hooks.start()
+      const done = line()
+      p.stdin.write('G\n')
+      const result = await done
+      if (result !== 'DONE') return JSON.parse(result)
+      await hooks.stop()
+      const final = line()
+      p.stdin.write('R\n')
+      return JSON.parse(await final)
+    } finally { clearTimeout(t) }
+  }
   return d
 }
 const drivers = {}
@@ -72,11 +87,11 @@ for (let r = 0; r < rounds; r++) {
     for (const e of order) {
       const key = `${c.op}|${c.src}|${e}`
       if (skip.has(key)) continue
-      const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? 1 : 0 })
+      const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? (e.startsWith('js-') ? 10 : 1) : 0 })
       if (warm.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: warm.err, ns: [], instructions: [] }; continue }
       // Small batches amortize the IPC and counter control work. Slow operations get one call.
       const previous = res.cells[key]?.ns?.at(-1)
-      const reps = mode === 'callgrind' ? 1 : previous && previous > slowSeconds * 1e9 ? 1 : per
+      const reps = mode === 'callgrind' || previous && previous > slowSeconds * 1e9 ? 1 : per
       const a = await counter.measure(e, drivers[e], { op: c.op, file: c.file, reps, warm: 0 })
       const cell = res.cells[key] ??= { op: c.op, file: c.src, engine: e, ns: [], instructions: [] }
       if (a.err) { skip.add(key); cell.err = a.err; continue }
@@ -113,7 +128,7 @@ for (const f of failingGrowth) {
   for (let r = 0; r < retryRounds; r++) {
     for (let i = 0; i < calls.length; i++) {
       const [engine, c, slot] = calls[(i + r) % calls.length]
-      const warmed = await drivers[engine].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? 1 : 0 })
+      const warmed = await drivers[engine].ask({ op: c.op, file: c.file, reps: 0, warm: r === 0 ? (engine.startsWith('js-') ? 10 : 1) : 0 })
       if (warmed.err) { retry.err = `${slot}: ${warmed.err}`; break }
       const a = await counter.measure(engine, drivers[engine], { op: c.op, file: c.file, reps: 1, warm: 0 })
       if (a.err || !Number.isFinite(a.instructions)) { retry.err = `${slot}: ${a.err || 'no sample'}`; break }

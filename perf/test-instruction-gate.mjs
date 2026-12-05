@@ -25,6 +25,12 @@ test('elapsed time cannot fail an instruction-count cell', () => {
   assert.equal(v.rows[0].php.ratio, 1)
 })
 
+test('2 KB instruction regressions gate even when the call is under 0.5 ms', () => {
+  const v = verdict(make(sample('parse', 'prose-2k.crv', 'js', 'base', 1e6, 0.1), sample('parse', 'prose-2k.crv', 'js', 'head', 1.15e6, 0.1)))
+  assert.equal(v.pass, false)
+  assert.equal(v.failures[0].doc, 'prose-2k')
+})
+
 test('instruction growth above 1.2 still fails after confirmation', () => {
   const run = make(sample('fmt', 'table-32k.crv', 'rs', 'head', 1e6, 3), sample('fmt', 'table-128k.crv', 'rs', 'head', 6e6, 12))
   run.growthRemeasure = { 'fmt|table-32k.crv|rs': { rounds: 3, instructions: { head32: [1e6, 1e6, 1e6], head128: [6e6, 6e6, 6e6] } } }

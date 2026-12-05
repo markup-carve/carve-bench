@@ -20,7 +20,7 @@ const L = []
 L.push(`# Perf gate: ${pass ? 'PASS' : 'FAIL'} on ${ref}`, '')
 L.push(`Head: ${heads}. Baseline ${S.baseline.label}: carve-js ${S.baseline.js}, carve-php ${S.baseline.php}, carve-rs ${S.baseline.rs}.`, '')
 L.push(`Run ${run.started} to ${run.ended || '(unfinished)'}, ${run.rounds} rounds, ${run.host.cpus} CPUs (${run.host.model}), load at round ends ${run.load.map(l => l[0].toFixed(1)).join(', ')}. Gate metric: ${measure}${counted ? ` (${run.counter})` : ''}.`, '')
-L.push(`Limits: head/base median at most ${RATIO}x; 32 to 128 KB growth exponent (both trimmed and fastest-call estimates) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. 2 KB cells under ${MIN} ms do not gate. Elapsed time is informational only.`, '')
+L.push(`Limits: head/base median at most ${RATIO}x; 32 to 128 KB growth exponent (both trimmed and fastest-call estimates) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. ${counted ? 'Every cell, including 2 KB, is gated by instructions.' : `2 KB cells under ${MIN} ms do not gate.`} Elapsed time is informational only.`, '')
 L.push(pass ? `${compared} head/base cells and ${growth.length} growth pairs within limits.` : `${failures.length} failures (${compared} head/base cells, ${growth.length} growth pairs checked).`, '')
 const remeasured = growth.filter(g => g.remeasure)
 if (remeasured.length) {

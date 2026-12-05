@@ -349,7 +349,8 @@ A head error that is a deliberate refusal (an exception or `Err` from the
 engine, such as a nesting limit) is listed under the verdict but does not
 gate.
 
-2 KB cells under 0.5 ms are reported but do not gate. A baseline cell already
+The instruction ratio gates 2 KB cells too; elapsed time does not decide the
+verdict. A baseline cell already
 twice as slow as its head stops being sampled after one round, since it cannot
 decide the ratio. The job summary carries the verdict and every cell; the JSON
 run, the Markdown report and `verdict.json` are uploaded as the `perf-report`
@@ -369,10 +370,10 @@ node perf/compare.mjs perf/.work/run.json --ref main --md perf/.work/report.md -
 node --test perf/test-gate.mjs
 ```
 
-Hardware-counter samples batch three calls by default; a previously slow call
-takes one. The count is divided by calls in that batch. Callgrind uses one call
-per sample and one round, since its counts are deterministic and instrumentation
-is slower. Both paths warm the driver before the counted calls.
+Hardware samples batch three calls by default; a previously slow call takes one.
+The count is divided by calls in that batch. Callgrind uses one call in each of two interleaved rounds
+to stay within the nightly job budget. Both paths warm the driver before the
+counted calls.
 
 ### bench-cells: gate cells against a local checkout
 

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
 
 const waitExit = child => new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })))
-async function control(driver, request, ...args) {
+async function control(driver, ...args) {
   const child = spawn('callgrind_control', [...args, String(driver.p.pid)], { stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
   child.stdout.on('data', x => { output += x })
@@ -14,7 +14,7 @@ async function control(driver, request, ...args) {
   child.on('exit', c => { finished = true; code = c })
   const deadline = Date.now() + 30000
   while (!finished && Date.now() < deadline) {
-    await driver.ask({ ...request, reps: 0, warm: 0 })
+    driver.pulse()
     await new Promise(resolve => setTimeout(resolve, 10))
   }
   if (!finished) { child.kill('SIGTERM'); throw new Error(`callgrind_control timed out: ${output}`) }
@@ -36,6 +36,7 @@ export class Counter {
   constructor(mode, work) {
     this.mode = mode; this.serial = 0
     this.instrumented = new Set()
+    this.dumps = new Map()
     if (mode === 'callgrind') process.env.DEBUGINFOD_URLS = ''
     fs.mkdirSync(work, { recursive: true })
     this.work = fs.mkdtempSync(path.join(work, 'run-'))
@@ -75,9 +76,10 @@ export class Counter {
       throw new Error(`perf control timed out: ${stderr}`)
     }
     try {
-      fs.writeSync(ctlFd, 'enable\n'); await ackLine()
-      const reply = await driver.ask(request)
-      fs.writeSync(ctlFd, 'disable\n'); await ackLine()
+      const reply = await driver.ask({ ...request, measure: true }, {
+        start: async () => { fs.writeSync(ctlFd, 'enable\n'); await ackLine() },
+        stop: async () => { fs.writeSync(ctlFd, 'disable\n'); await ackLine() },
+      })
       p.kill('SIGINT')
       if (p.exitCode === null && p.signalCode === null) await waitExit(p)
       if (reply.err) return reply
@@ -93,18 +95,21 @@ export class Counter {
 
   async callgrind(name, driver, request) {
     const pid = driver.p.pid
-    if (!this.instrumented.has(pid)) { await control(driver, request, '--instr=on'); this.instrumented.add(pid) }
-    await control(driver, request, `--dump=warm-${++this.serial}-${name}`)
-    const reply = await driver.ask(request)
-    await control(driver, request, `--dump=${++this.serial}-${name}`)
+    let dump = this.dumps.get(pid) || 0
+    const reply = await driver.ask({ ...request, measure: true }, {
+      start: async () => {
+        if (!this.instrumented.has(pid)) { await control(driver, '--instr=on'); this.instrumented.add(pid) }
+        await control(driver, `--dump=warm-${++this.serial}-${name}`)
+        dump++
+      },
+      stop: async () => { await control(driver, `--dump=${++this.serial}-${name}`); dump++ },
+    })
+    this.dumps.set(pid, dump)
     if (reply.err) return reply
-    const prefix = `callgrind-${name}.${pid}.`
-    const dumps = fs.readdirSync(this.work).filter(f => f.startsWith(prefix) && /\.\d+$/.test(f))
-    const last = dumps.sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length))).at(-1)
-    if (!last) throw new Error(`Callgrind did not dump ${name}`)
-    const raw = fs.readFileSync(path.join(this.work, last), 'utf8')
+    const file = path.join(this.work, `callgrind-${name}.${pid}.${dump}`)
+    const raw = fs.readFileSync(file, 'utf8')
     const match = raw.match(/^summary: (\d+)/m)
-    if (!match) throw new Error(`Callgrind dump ${last} has no summary`)
+    if (!match) throw new Error(`Callgrind dump ${file} has no summary`)
     return { ...reply, instructions: Number(match[1]) / request.reps }
   }
 }

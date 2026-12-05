@@ -75,6 +75,16 @@ fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op
     ops_02!(base, read, rules)
 }
 
+fn wait_mark<R: BufRead>(lines: &mut std::io::Lines<R>, mark: &str) {
+    loop {
+        match lines.next().expect("control EOF").expect("control input").as_str() {
+            "P" => continue,
+            got if got == mark => return,
+            got => panic!("expected {mark}, got {got}"),
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (which, corpus, rules_path) = (args[1].clone(), args[2].clone(), args[3].clone());
@@ -96,25 +106,39 @@ fn main() {
     };
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
-    for line in stdin.lock().lines() {
+    let mut lines = stdin.lock().lines();
+    while let Some(line) = lines.next() {
         let line = line.unwrap();
         let req: serde_json::Value = serde_json::from_str(&line).unwrap();
         let op = req["op"].as_str().unwrap();
         let reps = req["reps"].as_u64().unwrap();
         let warm = req["warm"].as_u64().unwrap_or(0);
+        let measure = req["measure"].as_bool().unwrap_or(false);
         let reply = match (ops.get(op), read(req["file"].as_str().unwrap())) {
             (None, _) => serde_json::json!({ "err": "unsupported" }),
             (_, Err(())) => serde_json::json!({ "err": "unreadable" }),
-            (Some(f), Ok(s)) => match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Vec<u64>, String> {
-                for _ in 0..warm {
-                    f(&s)?;
+            (Some(f), Ok(s)) => {
+                let pre = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(), String> {
+                    for _ in 0..warm { f(&s)?; }
+                    Ok(())
+                }));
+                match pre {
+                    Ok(Ok(())) => {
+                        if measure { writeln!(out, "READY").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "G"); }
+                        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Vec<u64>, String> {
+                            (0..reps).map(|_| { let t = Instant::now(); f(&s)?; Ok(t.elapsed().as_nanos() as u64) }).collect()
+                        }));
+                        if measure { writeln!(out, "DONE").unwrap(); out.flush().unwrap(); wait_mark(&mut lines, "R"); }
+                        match done {
+                            Ok(Ok(ns)) => serde_json::json!({ "ns": ns }),
+                            Ok(Err(e)) => serde_json::json!({ "err": e.chars().take(200).collect::<String>() }),
+                            Err(_) => serde_json::json!({ "err": "panic" }),
+                        }
+                    }
+                    Ok(Err(e)) => serde_json::json!({ "err": e.chars().take(200).collect::<String>() }),
+                    Err(_) => serde_json::json!({ "err": "panic" }),
                 }
-                (0..reps).map(|_| { let t = Instant::now(); f(&s)?; Ok(t.elapsed().as_nanos() as u64) }).collect()
-            })) {
-                Ok(Ok(ns)) => serde_json::json!({ "ns": ns }),
-                Ok(Err(e)) => serde_json::json!({ "err": e.chars().take(200).collect::<String>() }),
-                Err(_) => serde_json::json!({ "err": "panic" }),
-            },
+            }
         };
         writeln!(out, "{reply}").unwrap();
         out.flush().unwrap();
