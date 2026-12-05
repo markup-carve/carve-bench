@@ -85,7 +85,7 @@ const res = { started: new Date().toISOString(), metric: 'instructions', counter
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
-const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') && (mode === 'perf' || /-2k\.crv$/.test(file)) ? 10 : 1) : 0
+const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') && /-2k\.crv$/.test(file) ? 10 : 1) : 0
 async function sample(e, c, r) {
   const key = `${c.op}|${c.src}|${e}`
   if (skip.has(key)) return
