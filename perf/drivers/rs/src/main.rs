@@ -1,6 +1,7 @@
 // Rust driver: perf-carve-rs <head|base> <corpus dir> <lint-rules.json>
 // `head` is the carve-rs checkout, `base` the pinned release crate; the feature `base-api-01`
-// selects the 0.1 API for the base. JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
+// selects the 0.1 API for the base; `head-format-options` / `base-format-options` select the
+// `FormatOptions` argument of `Carve::format` (carve-rs after 0.2.0) over `WriteOptions`. JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
 use std::collections::HashMap;
 use std::ffi::{c_void, CString};
 use std::io::{BufRead, Write};
@@ -40,7 +41,7 @@ const STANDARD: [&str; 11] = ["carve.cite", "carve.codeGroup", "carve.details", 
     "carve.tabs", "carve.wiki"];
 
 macro_rules! ops_02 {
-    ($c:ident, $read:expr, $rules:expr) => {{
+    ($c:ident, $read:expr, $rules:expr, $fmt:ident) => {{
         use $c::api;
         let mut ops: HashMap<&'static str, Op> = HashMap::new();
         let o = api::Options::default();
@@ -57,7 +58,7 @@ macro_rules! ops_02 {
         ops.insert("ext", Box::new(move |s| host.render(s, &o).map(drop).map_err(|e| format!("{e:?}"))));
         let lo = api::LintOptions::default();
         ops.insert("lint", Box::new(move |s| api::lint(s, &lo).map(drop).map_err(|e| format!("{e:?}"))));
-        let w = api::WriteOptions::default();
+        let w = api::$fmt::default();
         let fhost = api::Carve::new();
         ops.insert("fmt", Box::new(move |s| fhost.format(s, &w).map(drop).map_err(|e| format!("{e:?}"))));
         // fix: carve-rs has no library fix API; the CLI's apply_fixes is one lint pass with every
@@ -96,9 +97,24 @@ fn base_ops(_read: Reader, _rules: &serde_json::Value) -> HashMap<&'static str, 
     ops
 }
 
-#[cfg(not(feature = "base-api-01"))]
+#[cfg(all(not(feature = "base-api-01"), feature = "base-format-options"))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(base, read, rules)
+    ops_02!(base, read, rules, FormatOptions)
+}
+
+#[cfg(all(not(feature = "base-api-01"), not(feature = "base-format-options")))]
+fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
+    ops_02!(base, read, rules, WriteOptions)
+}
+
+#[cfg(feature = "head-format-options")]
+fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
+    ops_02!(head, read, rules, FormatOptions)
+}
+
+#[cfg(not(feature = "head-format-options"))]
+fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
+    ops_02!(head, read, rules, WriteOptions)
 }
 
 fn wait_mark<R: BufRead>(lines: &mut std::io::Lines<R>, mark: &str) {
@@ -126,7 +142,7 @@ fn main() {
     });
     let rules: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&rules_path).unwrap()).unwrap();
     let ops = match which.as_str() {
-        "head" => ops_02!(head, read.clone(), rules),
+        "head" => head_ops(read.clone(), &rules),
         "base" => base_ops(read.clone(), &rules),
         w => panic!("unknown driver {w}"),
     };

@@ -42,6 +42,8 @@ path = ${toml(path.join(H, 'drivers/rs/src/main.rs'))}
 
 [features]
 base-api-01 = []
+head-format-options = []
+base-format-options = []
 
 [dependencies]
 head = { package = ${toml(base.rs.crate)}, path = ${toml(engines.rs)} }
@@ -78,7 +80,17 @@ if (engines.php) {
 // name, and another checkout's build may replace it while this run measures.
 const rsBin = path.join(work, 'perf-carve-rs')
 if (engines.rs) {
-  const features = base.api === '0.1' ? ['--features', 'base-api-01'] : []
+  // carve-rs after 0.2.0 takes FormatOptions in Carve::format; probe each crate's source for it.
+  const formatOptions = dir => fs.readdirSync(path.join(dir, 'src'), { recursive: true })
+    .some(f => f.endsWith('.rs') && /pub struct FormatOptions\b/.test(fs.readFileSync(path.join(dir, 'src', f), 'utf8')))
+  const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: rsDir, encoding: 'utf8', maxBuffer: 64 << 20 }))
+  const basePkg = meta.packages.find(p => p.name === base.rs.crate && p.version === base.rs.version && p.source)
+  const enabled = [
+    base.api === '0.1' && 'base-api-01',
+    formatOptions(engines.rs) && 'head-format-options',
+    base.api !== '0.1' && formatOptions(path.dirname(basePkg.manifest_path)) && 'base-format-options',
+  ].filter(Boolean)
+  const features = enabled.length ? ['--features', enabled.join(',')] : []
   run('cargo', ['build', '--release', ...features], rsDir)
   const target = process.env.CARGO_TARGET_DIR ? path.resolve(process.env.CARGO_TARGET_DIR) : path.join(rsDir, 'target')
   fs.copyFileSync(path.join(target, 'release/perf-carve-rs'), rsBin)
