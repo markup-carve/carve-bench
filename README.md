@@ -336,9 +336,10 @@ measurements in interleaved rounds. The gate probes hardware support with
 counters, it uses Valgrind Callgrind's `Ir` count. JavaScript runs with
 `node --jitless --predictable` in both modes, so V8 compilation thresholds and
 background threads do not add unrelated instructions to a cell. The driver loads
-the whole corpus at start, pins the young generation at 64 MB and forces a
-garbage collection before each counted call, so the heap left by earlier cells
-does not change what a call costs. Under perf each JS call is counted on its own
+the whole corpus at start and forces a garbage collection before each counted
+call, and the young generation is pinned at 256 MB so no counted call runs a
+collection of its own: the heap left by earlier cells does not change what a
+call costs. Collection work is therefore not part of a JS count; allocation is. Under perf each JS call is counted on its own
 and a round keeps the fewest of its repetitions: natively, a call now and then
 carries a few percent of unrelated work. Elapsed milliseconds stay in
 the run and job summary as information only. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,

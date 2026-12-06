@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 const source = path.join(import.meta.dirname, 'drivers/count-native.c')
-// Deterministic single-threaded V8 without tier-up; the young generation is pinned at 64 MB
-// so scavenge frequency does not depend on earlier calls. drv-js.mjs runs gc() before each
-// counted call, so garbage from earlier cells is not collected inside it.
-export const NODE_FLAGS = ['--jitless', '--predictable', '--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64']
+// Deterministic single-threaded V8 without tier-up. drv-js.mjs runs gc() before each counted call, and
+// a 256 MB young generation keeps the largest cells free of scavenges: a scavenge inside the call
+// promotes into old space that is still being swept lazily, which made 128 KB counts flip by 2-3%.
+export const NODE_FLAGS = ['--jitless', '--predictable', '--expose-gc', '--min-semi-space-size=256', '--max-semi-space-size=256']
 
 export function available() {
   try {
