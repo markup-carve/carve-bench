@@ -334,8 +334,13 @@ measurements in interleaved rounds. The gate probes hardware support with
 `perf stat -e instructions:u` and counts the operation itself with
 `perf_event_open`; when the runner cannot use hardware
 counters, it uses Valgrind Callgrind's `Ir` count. JavaScript runs with
-`node --jitless` in both modes so V8 compilation thresholds do not add
-unrelated instructions to a cell. Elapsed milliseconds stay in
+`node --jitless --predictable` in both modes, so V8 compilation thresholds and
+background threads do not add unrelated instructions to a cell. The driver loads
+the whole corpus at start, pins the young generation at 64 MB and forces a
+garbage collection before each counted call, so the heap left by earlier cells
+does not change what a call costs. Under perf each JS call is counted on its own
+and a round keeps the fewest of its repetitions: natively, a call now and then
+carries a few percent of unrelated work. Elapsed milliseconds stay in
 the run and job summary as information only. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,
 `fix`, `import` (HTML rendered by the baseline) and `include`. Documents: seven
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus

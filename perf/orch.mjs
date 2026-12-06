@@ -85,14 +85,16 @@ const res = { started: new Date().toISOString(), metric: 'instructions', counter
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
-const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') && /-2k\.crv$/.test(file) ? 10 : 1) : 0
+// The first JS call after one warm call still settles the heap; the second is steady.
+const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') ? (/-2k\.crv$/.test(file) ? 10 : 2) : 1) : 0
 async function sample(e, c, r) {
   const key = `${c.op}|${c.src}|${e}`
   if (skip.has(key)) return
   const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: warmCount(e, r, c.src) })
   if (warm.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: warm.err, ns: [], instructions: [] }; return }
   const previous = res.cells[key]?.ns?.at(-1)
-  const reps = mode === 'callgrind' || previous && previous > slowSeconds * 1e9 ? 1 : per
+  // JS keeps its repetitions on slow cells under perf: the count is the fewest of them.
+  const reps = mode === 'callgrind' ? 1 : e.startsWith('js-') ? per : previous && previous > slowSeconds * 1e9 ? 1 : per
   const a = await counter.measure(e, drivers[e], { op: c.op, file: c.file, reps, warm: 0 })
   const cell = res.cells[key] ??= { op: c.op, file: c.src, engine: e, ns: [], instructions: [] }
   if (a.err) { skip.add(key); cell.err = a.err; return }

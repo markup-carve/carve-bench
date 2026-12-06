@@ -3,6 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 const source = path.join(import.meta.dirname, 'drivers/count-native.c')
+// Deterministic single-threaded V8 without tier-up; the young generation is pinned at 64 MB
+// so scavenge frequency does not depend on earlier calls. drv-js.mjs runs gc() before each
+// counted call, so garbage from earlier cells is not collected inside it.
+export const NODE_FLAGS = ['--jitless', '--predictable', '--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64']
 
 export function available() {
   try {
@@ -46,7 +50,7 @@ export class Counter {
 
   driverCommand(name, cmd, args) {
     if (cmd === 'node') this.buildNodeAddon()
-    const driverArgs = [...(cmd === 'node' ? ['--jitless'] : []), ...(cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]
+    const driverArgs = [...(cmd === 'node' ? NODE_FLAGS : []), ...(cmd === 'php' ? ['-d', 'extension=ffi', '-d', 'ffi.enable=true'] : []), ...args]
     return this.mode === 'callgrind'
       ? ['valgrind', ['--tool=callgrind', '--instr-atstart=no', `--callgrind-out-file=${path.join(this.work, `callgrind-${name}.%p`)}`, cmd, ...driverArgs]]
       : [cmd, driverArgs]
@@ -60,8 +64,11 @@ export class Counter {
   async perf(name, driver, request) {
     const reply = await driver.ask({ ...request, measure: true })
     if (reply.err) return reply
-    if (!Number.isFinite(reply.instructions)) throw new Error(`driver ${name} returned no instruction count`)
-    return { ...reply, instructions: reply.instructions / request.reps }
+    // A driver that counts calls separately reports the fewest: natively, a JS call now and then
+    // carries a few percent of unrelated work, and the minimum leaves that out.
+    const instructions = reply.calls ? Math.min(...reply.calls) : reply.instructions / request.reps
+    if (!Number.isFinite(instructions)) throw new Error(`driver ${name} returned no instruction count`)
+    return { ...reply, instructions }
   }
 
   async callgrind(name, driver, request) {

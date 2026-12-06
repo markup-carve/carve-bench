@@ -8,6 +8,8 @@ const [api, dist, corpus] = process.argv.slice(2)
 const native = process.env.PERF_COUNT_NODE ? createRequire(import.meta.url)(process.env.PERF_COUNT_NODE) : undefined
 const cache = new Map()
 const read = f => { if (!cache.has(f)) cache.set(f, fs.readFileSync(path.join(corpus, f), 'utf8')); return cache.get(f) }
+// Read the whole corpus up front, so the retained heap does not grow between rounds.
+for (const f of fs.readdirSync(corpus, { recursive: true })) if (fs.statSync(path.join(corpus, f)).isFile()) read(f)
 const load = name => import(path.join(path.resolve(dist), name))
 let ops
 if (api === '0.2') {
@@ -64,16 +66,21 @@ for (;;) {
     for (let i = 0; i < warm; i++) f(s)
     if (measure && !native) throw new Error('instruction counter missing')
     if (measure) { console.log('READY'); await waitMark('G') }
-    const ns = []
+    // Each call is counted on its own after a forced GC, so earlier garbage is not collected inside it.
+    const ns = [], calls = []
     let reply
-    let instructions = 0
-    if (measure) native.begin()
     try {
-      for (let i = 0; i < reps; i++) { const t = process.hrtime.bigint(); f(s); ns.push(Number(process.hrtime.bigint() - t)) }
+      for (let i = 0; i < reps; i++) {
+        if (measure) { globalThis.gc?.(); native.begin() }
+        const t = process.hrtime.bigint()
+        try { f(s) } finally {
+          ns.push(Number(process.hrtime.bigint() - t))
+          if (measure) calls.push(native.end())
+        }
+      }
       reply = { ns }
     } catch (e) { reply = { err: String(e && e.message || e).slice(0, 200) } }
-    finally { if (measure) instructions = native.end() }
-    if (measure && !reply.err) reply.instructions = instructions
+    if (measure && !reply.err) reply.calls = calls
     if (measure) { console.log('DONE'); await waitMark('R') }
     console.log(JSON.stringify(reply))
   } catch (e) { console.log(JSON.stringify({ err: String(e && e.message || e).slice(0, 200) })) }
