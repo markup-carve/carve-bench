@@ -85,25 +85,37 @@ const res = { started: new Date().toISOString(), metric: 'instructions', counter
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
-const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') && /-2k\.crv$/.test(file) ? 10 : 1) : 0
-async function sample(e, c, r) {
+// The first JS call after one warm call still settles the heap; the second is steady.
+const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') ? (/-2k\.crv$/.test(file) ? 10 : 2) : 1) : 0
+const failed = (key, c, e, err) => { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err, ns: [], instructions: [] } }
+async function warmUp(e, c) {
+  const key = `${c.op}|${c.src}|${e}`
+  const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: warmCount(e, 0, c.src) })
+  if (warm.err) failed(key, c, e, warm.err)
+}
+async function sample(e, c) {
   const key = `${c.op}|${c.src}|${e}`
   if (skip.has(key)) return
-  const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: warmCount(e, r, c.src) })
-  if (warm.err) { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err: warm.err, ns: [], instructions: [] }; return }
+  const warm = await drivers[e].ask({ op: c.op, file: c.file, reps: 0, warm: 0 })
+  if (warm.err) return failed(key, c, e, warm.err)
   const previous = res.cells[key]?.ns?.at(-1)
-  const reps = mode === 'callgrind' || previous && previous > slowSeconds * 1e9 ? 1 : per
+  // JS keeps its repetitions on slow cells under perf: the count is the fewest of them.
+  const reps = mode === 'callgrind' ? 1 : e.startsWith('js-') ? per : previous && previous > slowSeconds * 1e9 ? 1 : per
   const a = await counter.measure(e, drivers[e], { op: c.op, file: c.file, reps, warm: 0 })
   const cell = res.cells[key] ??= { op: c.op, file: c.src, engine: e, ns: [], instructions: [] }
   if (a.err) { skip.add(key); cell.err = a.err; return }
   cell.ns.push(a.ns.reduce((sum, n) => sum + n, 0) / reps)
   cell.instructions.push(a.instructions)
 }
+// Warm every cell before the first counted round. A JS cell counted right after its own warm calls,
+// before the driver has run the other cells, read up to 7% below its later rounds.
+for (const c of cells) await Promise.all(names.map(e => warmUp(e, c)))
+console.error(`warm-up done ${new Date().toISOString()}`)
 for (let r = 0; r < rounds; r++) {
   for (const [ci, c] of cells.entries()) {
     const order = names.map((_, i) => names[(i + r + ci) % names.length])
-    if (mode === 'callgrind') await Promise.all(order.map(e => sample(e, c, r)))
-    else for (const e of order) await sample(e, c, r)
+    if (mode === 'callgrind') await Promise.all(order.map(e => sample(e, c)))
+    else for (const e of order) await sample(e, c)
     // A base cell already settleFactor x slower than its head cannot decide the ratio; stop sampling it.
     for (const eng of ['js', 'php', 'rs']) {
       const h = res.cells[`${c.op}|${c.src}|${eng}-head`], b = res.cells[`${c.op}|${c.src}|${eng}-base`]
@@ -130,7 +142,7 @@ if (mode === 'callgrind' && rounds < 7) {
     for (let r = rounds; r < retry.rounds; r++) {
       for (const e of r % 2 ? [head, base] : [base, head]) {
         skip.delete(`${f.op}|${c.src}|${e}`)
-        await sample(e, c, r)
+        await sample(e, c)
       }
       fs.writeFileSync(out, JSON.stringify(res))
     }
