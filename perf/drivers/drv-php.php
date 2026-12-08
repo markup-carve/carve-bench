@@ -63,7 +63,7 @@ function arrayOps(array $names, Closure $read): array
 
 /**
  * The same cells through the typed API: the catalog names resolve to their definitions, and HTML import is
- * importDocument() with its default format.
+ * importDocument() with its default format once importHtml() is gone.
  *
  * @param list<string> $names
  * @return array<string, Closure>
@@ -89,10 +89,14 @@ function typedOps(array $names, Closure $read): array
         extensions: array_values($definitions),
         renderers: new \MarkupCarve\Carve\Generated\Option\Renderers($renderers),
     );
-    $resolver = static fn (\MarkupCarve\Carve\Include\IncludeRequest $req) => new \MarkupCarve\Carve\Include\IncludeResponse(
-        text: $read($req->path),
-        id: $req->path,
-    );
+    // Earlier typed-api commits had Options before the IncludeRequest/IncludeResponse resolver records.
+    $resolver = class_exists(\MarkupCarve\Carve\Include\IncludeRequest::class)
+        ? static fn (\MarkupCarve\Carve\Include\IncludeRequest $req) => new \MarkupCarve\Carve\Include\IncludeResponse(
+            text: $read($req->path),
+            id: $req->path,
+        )
+        : static fn (array $req): array => ['text' => $read($req['path']), 'id' => $req['path']];
+    $import = method_exists(\MarkupCarve\Carve\Carve::class, 'importHtml') ? 'importHtml' : 'importDocument';
     $includeOpts = new \MarkupCarve\Carve\Generated\Options(
         includes: new \MarkupCarve\Carve\Generated\Option\Includes($resolver, file: 'entry.crv'),
     );
@@ -104,7 +108,7 @@ function typedOps(array $names, Closure $read): array
         'lint' => static fn (string $s) => \MarkupCarve\Carve\Carve::lint($s),
         'fmt' => static fn (string $s) => \MarkupCarve\Carve\Carve::format($s),
         'fix' => static fn (string $s) => \MarkupCarve\Carve\Cli\Fixer::fix($s, []),
-        'import' => static fn (string $s) => \MarkupCarve\Carve\Carve::importDocument($s),
+        'import' => static fn (string $s) => \MarkupCarve\Carve\Carve::{$import}($s),
         'include' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s, $includeOpts),
     ];
 }
