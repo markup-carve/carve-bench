@@ -22,19 +22,8 @@ $native = getenv('PERF_COUNT_SO') ? FFI::cdef('void count_begin(void); unsigned 
 if ($api === '0.2') {
     $names = ['carve.cite', 'carve.codeGroup', 'carve.details', 'carve.fencedRender.mermaid', 'carve.imgFence.image',
         'carve.imgFence.img', 'carve.mathBlock', 'carve.spoiler', 'carve.spoilerBlock', 'carve.tabs', 'carve.wiki'];
-    $withRenderer = array_values(array_filter($names, static fn ($n) => \MarkupCarve\Carve\Extension\Standard::renderer($n, 'interactive') !== null));
-    $extOpts = ['extensions' => $names, 'renderers' => array_fill_keys($withRenderer, 'standard')];
-    $resolver = static fn (array $req): array => ['text' => $read($req['path']), 'id' => $req['path']];
-    $ops = [
-        'parse' => static fn (string $s) => \MarkupCarve\Carve\Carve::parse($s),
-        'render' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s),
-        'ext' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s, $extOpts),
-        'lint' => static fn (string $s) => \MarkupCarve\Carve\Carve::lint($s),
-        'fmt' => static fn (string $s) => \MarkupCarve\Carve\Carve::format($s),
-        'fix' => static fn (string $s) => \MarkupCarve\Carve\Cli\Fixer::fix($s, []),
-        'import' => static fn (string $s) => \MarkupCarve\Carve\Carve::importHtml($s),
-        'include' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s, ['includes' => ['resolver' => $resolver, 'file' => 'entry.crv']]),
-    ];
+    // The typed API (carve-php 0.2.1) takes Options objects, enums and resolver records instead of arrays and strings.
+    $ops = class_exists(\MarkupCarve\Carve\Generated\Options::class) ? typedOps($names, $read) : arrayOps($names, $read);
 } elseif ($api === '0.1') {
     $conv = new \MarkupCarve\Carve\CarveConverter();
     $linter = new \MarkupCarve\Carve\Lint\DocumentLinter();
@@ -48,6 +37,76 @@ if ($api === '0.2') {
 } else {
     fwrite(STDERR, "unknown api $api\n");
     exit(2);
+}
+
+/**
+ * @param list<string> $names
+ * @return array<string, Closure>
+ */
+function arrayOps(array $names, Closure $read): array
+{
+    $withRenderer = array_values(array_filter($names, static fn ($n) => \MarkupCarve\Carve\Extension\Standard::renderer($n, 'interactive') !== null));
+    $extOpts = ['extensions' => $names, 'renderers' => array_fill_keys($withRenderer, 'standard')];
+    $resolver = static fn (array $req): array => ['text' => $read($req['path']), 'id' => $req['path']];
+
+    return [
+        'parse' => static fn (string $s) => \MarkupCarve\Carve\Carve::parse($s),
+        'render' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s),
+        'ext' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s, $extOpts),
+        'lint' => static fn (string $s) => \MarkupCarve\Carve\Carve::lint($s),
+        'fmt' => static fn (string $s) => \MarkupCarve\Carve\Carve::format($s),
+        'fix' => static fn (string $s) => \MarkupCarve\Carve\Cli\Fixer::fix($s, []),
+        'import' => static fn (string $s) => \MarkupCarve\Carve\Carve::importHtml($s),
+        'include' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s, ['includes' => ['resolver' => $resolver, 'file' => 'entry.crv']]),
+    ];
+}
+
+/**
+ * The same cells through the typed API: the catalog names resolve to their definitions, and HTML import is
+ * importDocument() with its default format.
+ *
+ * @param list<string> $names
+ * @return array<string, Closure>
+ */
+function typedOps(array $names, Closure $read): array
+{
+    $standard = \MarkupCarve\Carve\Extension\Standard::class;
+    $mode = \MarkupCarve\Carve\Generated\Option\RenderMode::Interactive;
+    // carve.spoiler and carve.spoilerBlock each register both halves; 0.2.0 dropped the repeat by name.
+    $definitions = [];
+    foreach ($names as $n) {
+        foreach ($standard::definitions($n) ?? [] as $definition) {
+            $definitions[$definition->name] ??= $definition;
+        }
+    }
+    $renderers = [];
+    foreach ($names as $n) {
+        if ($standard::renderer($n, $mode) !== null) {
+            $renderers[$n] = new \MarkupCarve\Carve\Generated\Option\StandardRenderer();
+        }
+    }
+    $extOpts = new \MarkupCarve\Carve\Generated\Options(
+        extensions: array_values($definitions),
+        renderers: new \MarkupCarve\Carve\Generated\Option\Renderers($renderers),
+    );
+    $resolver = static fn (\MarkupCarve\Carve\Include\IncludeRequest $req) => new \MarkupCarve\Carve\Include\IncludeResponse(
+        text: $read($req->path),
+        id: $req->path,
+    );
+    $includeOpts = new \MarkupCarve\Carve\Generated\Options(
+        includes: new \MarkupCarve\Carve\Generated\Option\Includes($resolver, file: 'entry.crv'),
+    );
+
+    return [
+        'parse' => static fn (string $s) => \MarkupCarve\Carve\Carve::parse($s),
+        'render' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s),
+        'ext' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s, $extOpts),
+        'lint' => static fn (string $s) => \MarkupCarve\Carve\Carve::lint($s),
+        'fmt' => static fn (string $s) => \MarkupCarve\Carve\Carve::format($s),
+        'fix' => static fn (string $s) => \MarkupCarve\Carve\Cli\Fixer::fix($s, []),
+        'import' => static fn (string $s) => \MarkupCarve\Carve\Carve::importDocument($s),
+        'include' => static fn (string $s) => \MarkupCarve\Carve\Carve::render($s, $includeOpts),
+    ];
 }
 
 function waitMark(string $mark): void
