@@ -71,7 +71,11 @@ function arrayOps(array $names, Closure $read): array
 function typedOps(array $names, Closure $read): array
 {
     $standard = \MarkupCarve\Carve\Extension\Standard::class;
-    $mode = \MarkupCarve\Carve\Generated\Option\RenderMode::Interactive;
+    // Standard::renderer() took the mode as a string on typed-api commits before the RenderMode enum.
+    $modeType = (new ReflectionMethod($standard, 'renderer'))->getParameters()[1]->getType();
+    $mode = $modeType instanceof ReflectionNamedType && $modeType->getName() === 'string'
+        ? 'interactive'
+        : \MarkupCarve\Carve\Generated\Option\RenderMode::Interactive;
     // carve.spoiler and carve.spoilerBlock each register both halves; 0.2.0 dropped the repeat by name.
     $definitions = [];
     foreach ($names as $n) {
