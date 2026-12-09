@@ -1,7 +1,8 @@
 // Shared by the nightly gate (orch.mjs, compare.mjs) and bench-cells (cells.mjs): which cells a run
 // measures and the verdict over them. A subset run must judge its cells exactly as the full run does.
 export const ENG = ['js', 'php', 'rs']
-export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'include']
+// diff: renderDiff of parse(before) against parse(after); the pair is diff/<doc>.crv (gen.mjs).
+export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'include', 'diff']
 
 // Document name of a corpus file: `table-128k.crv` -> `table`, `real-conformance.crv` -> `conformance`.
 export const shape = f => f.replace(/\.crv$/, '').replace(/^real-/, '').replace(/-\d+k$/, '')
@@ -20,7 +21,7 @@ export function cells(files, { ops = OPS, docs } = {}) {
     for (const op of OPS) {
       if (!ops.includes(op)) continue
       if (op === 'include' ? !f.startsWith('includes-') : f.startsWith('includes-') && op !== 'parse') continue
-      out.push({ op, file: op === 'import' ? 'html/' + f.replace(/\.crv$/, '.html') : f, src: f })
+      out.push({ op, file: op === 'import' ? 'html/' + f.replace(/\.crv$/, '.html') : op === 'diff' ? 'diff/' + f : f, src: f })
     }
   }
   return out

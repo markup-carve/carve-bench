@@ -24,6 +24,13 @@ if ($api === '0.2') {
         'carve.imgFence.img', 'carve.mathBlock', 'carve.spoiler', 'carve.spoilerBlock', 'carve.tabs', 'carve.wiki'];
     // The typed API (carve-php 0.2.1) takes Options objects, enums and resolver records instead of arrays and strings.
     $ops = class_exists(\MarkupCarve\Carve\Generated\Options::class) ? typedOps($names, $read) : arrayOps($names, $read);
+    if (method_exists(\MarkupCarve\Carve\Carve::class, 'renderDiff')) {
+        $ops['diff'] = static function (string $s): string {
+            [$before, $after] = explode("\0", $s, 2);
+
+            return \MarkupCarve\Carve\Carve::renderDiff(\MarkupCarve\Carve\Carve::parse($before), \MarkupCarve\Carve\Carve::parse($after));
+        };
+    }
 } elseif ($api === '0.1') {
     $conv = new \MarkupCarve\Carve\CarveConverter();
     $linter = new \MarkupCarve\Carve\Lint\DocumentLinter();

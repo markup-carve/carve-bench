@@ -343,7 +343,11 @@ call costs. Collection work is therefore not part of a JS count; allocation is. 
 and a round keeps the fewest of its repetitions: natively, a call now and then
 carries a few percent of unrelated work. Elapsed milliseconds stay in
 the run and job summary as information only. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,
-`fix`, `import` (HTML rendered by the baseline) and `include`. Documents: seven
+`fix`, `import` (HTML rendered by the baseline), `include` and `diff`. `diff` is
+`renderDiff` of an earlier version of the document (`diff/<doc>.crv`: lines
+dropped, words changed, paragraphs added) against the document, with both parses
+inside the counted call; the 0.2.0 baselines have no `renderDiff`, so it gates on
+growth and crashes only. Documents: seven
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
 
@@ -415,7 +419,8 @@ so the 32 to 128 KB growth check is included. It prints one line per cell
 when no selected cell can be gated (the 0.1 baseline has no `fix`, `ext` or
 `include`, so those gate only on growth). An
 existing `node_modules` or `vendor` in the checkout is kept; carve-js is
-rebuilt unless `--no-build` is given. The wrapper at `~/work/bin/bench-cells.sh`
+rebuilt unless `--no-build` is given. `--no-setup` skips `setup.mjs` when the
+caller has already run it on the same `--work` directory. The wrapper at `~/work/bin/bench-cells.sh`
 uses this same runner and verdict.
 
 After a release, move the baselines in `perf/config.json` to it (and set

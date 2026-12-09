@@ -46,6 +46,8 @@ head-format-options = []
 base-format-options = []
 head-rule-setting = []
 base-rule-setting = []
+head-render-diff = []
+base-render-diff = []
 
 [dependencies]
 head = { package = ${toml(base.rs.crate)}, path = ${toml(engines.rs)} }
@@ -88,6 +90,7 @@ if (engines.rs) {
     .some(f => f.endsWith('.rs') && re.test(fs.readFileSync(path.join(dir, 'src', f), 'utf8')))
   const formatOptions = declares(/pub struct FormatOptions\b/)
   const ruleSetting = declares(/pub enum RuleSetting\b/)
+  const renderDiff = declares(/pub fn render_diff\b/)
   const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: rsDir, encoding: 'utf8', maxBuffer: 64 << 20 }))
   const basePkg = meta.packages.find(p => p.name === base.rs.crate && p.version === base.rs.version && p.source)
   const baseDir = path.dirname(basePkg.manifest_path)
@@ -97,6 +100,8 @@ if (engines.rs) {
     base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options',
     ruleSetting(engines.rs) && 'head-rule-setting',
     base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting',
+    renderDiff(engines.rs) && 'head-render-diff',
+    base.api !== '0.1' && renderDiff(baseDir) && 'base-render-diff',
   ].filter(Boolean)
   const features = enabled.length ? ['--features', enabled.join(',')] : []
   run('cargo', ['build', '--release', ...features], rsDir)

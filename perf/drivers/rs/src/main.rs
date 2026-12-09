@@ -3,7 +3,8 @@
 // selects the 0.1 API for the base; `head-format-options` / `base-format-options` select the
 // `FormatOptions` argument of `Carve::format` (carve-rs after 0.2.0) over `WriteOptions`;
 // `head-rule-setting` / `base-rule-setting` select typed `LintOptions::rules` values (`RuleSetting`)
-// over strings. JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
+// over strings; `head-render-diff` / `base-render-diff` add the diff op where the crate has `render_diff`.
+// JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
 use std::collections::HashMap;
 use std::ffi::{c_void, CString};
 use std::io::{BufRead, Write};
@@ -93,6 +94,22 @@ macro_rules! ops_02 {
     }};
 }
 
+// renderDiff of the two halves of a diff/<doc>.crv pair, each parsed in the call (carve-rs after 0.2.0).
+#[allow(unused_macros)]
+macro_rules! diff_op {
+    ($c:ident) => {{
+        use $c::api;
+        let o = api::Options::default();
+        let op: Op = Box::new(move |s| {
+            let (before, after) = s.split_once('\0').ok_or("not a diff pair")?;
+            let before = api::parse(before, &o).map_err(|e| format!("{e:?}"))?;
+            let after = api::parse(after, &o).map_err(|e| format!("{e:?}"))?;
+            api::render_diff(&before, &after, &o).map(drop).map_err(|e| format!("{e:?}"))
+        });
+        op
+    }};
+}
+
 #[cfg(feature = "head-rule-setting")]
 fn head_on() -> head::api::RuleSetting {
     head::api::RuleSetting::On
@@ -169,11 +186,20 @@ fn main() {
         Ok(s)
     });
     let rules: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&rules_path).unwrap()).unwrap();
-    let ops = match which.as_str() {
+    #[allow(unused_mut)]
+    let mut ops = match which.as_str() {
         "head" => head_ops(read.clone(), &rules),
         "base" => base_ops(read.clone(), &rules),
         w => panic!("unknown driver {w}"),
     };
+    #[cfg(feature = "head-render-diff")]
+    if which == "head" {
+        ops.insert("diff", diff_op!(head));
+    }
+    #[cfg(all(not(feature = "base-api-01"), feature = "base-render-diff"))]
+    if which == "base" {
+        ops.insert("diff", diff_op!(base));
+    }
     let native = NativeCounter::open();
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();

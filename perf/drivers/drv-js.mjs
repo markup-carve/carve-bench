@@ -33,6 +33,7 @@ if (api === '0.2') {
     import: s => imp.importDocument(s, { from: 'html' }),
     include: s => m.render(s, { includes: { resolver, file: 'entry.crv' } }),
   }
+  if (m.renderDiff) ops.diff = s => { const i = s.indexOf('\0'); return m.renderDiff(m.parse(s.slice(0, i)), m.parse(s.slice(i + 1))) }
 } else if (api === '0.1') {
   const m = await load('index.js')
   ops = {

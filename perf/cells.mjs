@@ -1,6 +1,6 @@
 // bench-cells: run a subset of the nightly perf gate against a local engine checkout.
 // node perf/cells.mjs --engine carve-js|carve-php|carve-rs --path <checkout>
-//   [--command fmt,import,...] [--doc table,prose,...] [--rounds N] [--work dir] [--no-build]
+//   [--command fmt,import,...] [--doc table,prose,...] [--rounds N] [--work dir] [--no-build] [--no-setup]
 // Same setup, drivers, rounds, warmup, sampling, baselines and verdict (gate.mjs) as perf-nightly.yml;
 // only the engine, ops and documents are narrowed. One line per cell, exit 1 on any FAIL, exit 2 when
 // no selected cell can be gated (for example, when the baseline lacks an operation).
@@ -13,16 +13,17 @@ const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
 const opt = name => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined }
 const flag = name => argv.includes(`--${name}`)
-const usage = 'usage: cells.mjs --engine carve-js|carve-php|carve-rs --path <checkout> [--command ops] [--doc docs] [--rounds N] [--work dir] [--no-build]'
+const usage = 'usage: cells.mjs --engine carve-js|carve-php|carve-rs --path <checkout> [--command ops] [--doc docs] [--rounds N] [--work dir] [--no-build] [--no-setup]'
 const engine = (opt('engine') || '').replace(/^carve-/, '')
 const checkout = opt('path') && path.resolve(opt('path'))
 if (!['js', 'php', 'rs'].includes(engine) || !checkout) throw new Error(usage)
-const ops = opt('command')
+const ops = opt('command')?.replace(/\brenderDiff\b/g, 'diff')
 for (const op of ops ? ops.split(',') : []) if (!OPS.includes(op)) throw new Error(`unknown command ${op}; one of ${OPS.join(', ')}`)
 const work = path.resolve(opt('work') || path.join(H, '.work', `cells-${engine}`))
 const node = (script, args) => execFileSync(process.execPath, [path.join(H, script), ...args], { stdio: ['ignore', 2, 2] })
 
-node('setup.mjs', [`--${engine}`, checkout, '--work', work, '--keep-deps', ...(flag('no-build') ? ['--no-engine-build'] : [])])
+// --no-setup: the caller already ran setup.mjs on --work (bench-cells.sh does, outside its lock).
+if (!flag('no-setup')) node('setup.mjs', [`--${engine}`, checkout, '--work', work, '--keep-deps', ...(flag('no-build') ? ['--no-engine-build'] : [])])
 const out = path.join(work, 'run.json')
 node('orch.mjs', [out, '--work', work, '--engines', engine, ...(ops ? ['--ops', ops] : []), ...(opt('doc') ? ['--docs', opt('doc')] : []), ...(opt('rounds') ? ['--rounds', opt('rounds')] : [])])
 
