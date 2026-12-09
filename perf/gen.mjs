@@ -10,6 +10,7 @@ if (!OUT || !baseDist) throw new Error('usage: gen.mjs <outDir> <baseline js dis
 const config = JSON.parse(fs.readFileSync(path.join(H, 'config.json'), 'utf8'))
 fs.mkdirSync(path.join(OUT, 'parts'), { recursive: true })
 fs.mkdirSync(path.join(OUT, 'html'), { recursive: true })
+fs.mkdirSync(path.join(OUT, 'diff'), { recursive: true })
 const BT = '`'
 const words = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon'.split(' ')
 const w = (i, n) => Array.from({ length: n }, (_, k) => words[(i * 7 + k * 3) % words.length]).join(' ')
@@ -48,4 +49,20 @@ for (const f of fs.readdirSync(REAL).filter(f => f.endsWith('.crv')).sort()) wri
 const m = await import(path.join(path.resolve(baseDist), 'index.js'))
 const toHtml = config.baseline.api === '0.1' ? s => m.carveToHtml(s) : s => m.render(s)
 for (const f of docs) fs.writeFileSync(path.join(OUT, 'html', f.replace(/\.crv$/, '.html')), toHtml(fs.readFileSync(path.join(OUT, f), 'utf8')))
+// renderDiff input: an earlier version of each document (lines dropped, words changed, paragraphs added)
+// and the document itself, joined by NUL. Every engine's diff op splits on it.
+const earlier = text => {
+  const out = []
+  let blank = 0
+  for (const [i, line] of text.split('\n').entries()) {
+    if (i % 10 === 3) continue
+    out.push(i % 4 === 1 ? line.replace(/(\w+)(\W*)$/, 'old$1$2') : line)
+    if (line === '' && blank++ % 12 === 5) out.push(`Earlier paragraph ${i} ${w(i, 6)}.`, '')
+  }
+  return out.join('\n')
+}
+for (const f of docs) {
+  const text = fs.readFileSync(path.join(OUT, f), 'utf8')
+  fs.writeFileSync(path.join(OUT, 'diff', f), earlier(text) + '\0' + text)
+}
 console.log(`corpus: ${docs.length} documents in ${OUT}`)

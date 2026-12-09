@@ -1,7 +1,8 @@
 // Shared by the nightly gate (orch.mjs, compare.mjs) and bench-cells (cells.mjs): which cells a run
 // measures and the verdict over them. A subset run must judge its cells exactly as the full run does.
 export const ENG = ['js', 'php', 'rs']
-export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'include']
+// diff: renderDiff of parse(before) against parse(after); the pair is diff/<doc>.crv (gen.mjs).
+export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'include', 'diff']
 
 // Document name of a corpus file: `table-128k.crv` -> `table`, `real-conformance.crv` -> `conformance`.
 export const shape = f => f.replace(/\.crv$/, '').replace(/^real-/, '').replace(/-\d+k$/, '')
@@ -12,6 +13,10 @@ export const orderForWarmup = list => {
   return [...list].sort((a, b) => shape(a.src).localeCompare(shape(b.src)) || size(a.src) - size(b.src) || a.src.localeCompare(b.src))
 }
 
+// Ops that run on fewer documents unless docs are named. renderDiff grows superlinearly on the other
+// shapes until markup-carve/carve#7953 lands in every engine.
+export const DEFAULT_DOCS = { diff: ['prose', 'conformance'] }
+
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.
 export function cells(files, { ops = OPS, docs } = {}) {
   const out = []
@@ -20,7 +25,8 @@ export function cells(files, { ops = OPS, docs } = {}) {
     for (const op of OPS) {
       if (!ops.includes(op)) continue
       if (op === 'include' ? !f.startsWith('includes-') : f.startsWith('includes-') && op !== 'parse') continue
-      out.push({ op, file: op === 'import' ? 'html/' + f.replace(/\.crv$/, '.html') : f, src: f })
+      if (!docs && DEFAULT_DOCS[op] && !DEFAULT_DOCS[op].includes(shape(f))) continue
+      out.push({ op, file: op === 'import' ? 'html/' + f.replace(/\.crv$/, '.html') : op === 'diff' ? 'diff/' + f : f, src: f })
     }
   }
   return out

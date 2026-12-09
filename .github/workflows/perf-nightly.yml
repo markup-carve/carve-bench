@@ -107,6 +107,9 @@ jobs:
           - id: include
             ops: include
             docs: ''
+          - id: diff
+            ops: diff
+            docs: ''
     env:
       REF: ${{ inputs.ref || 'main' }}
       ROUNDS: ${{ inputs.rounds || '3' }}

@@ -173,7 +173,10 @@ test('bench-cells selects the cells the nightly runs for the chosen ops and docu
   assert.deepEqual(cells(files, { ops: ['fmt', 'import', 'include'], docs: ['table', 'includes'] }).map(c => `${c.op}|${c.file}`),
     ['include|includes-2k.crv', 'fmt|table-128k.crv', 'import|html/table-128k.html', 'fmt|table-2k.crv', 'import|html/table-2k.html'])
   assert.deepEqual(cells(files, { docs: ['conformance'] }).map(c => c.op), OPS.filter(o => o !== 'include'))
-  assert.equal(cells(files).length, 2 + 4 * 7)
+  assert.deepEqual(cells(files, { ops: ['diff'] }).map(c => c.src), ['prose-2k.crv', 'real-conformance.crv'])
+  assert.equal(cells(files).length, 2 + 4 * 7 + 2)
+  assert.deepEqual(cells(files, { ops: ['diff'], docs: ['table', 'includes'] }).map(c => `${c.op}|${c.file}|${c.src}`),
+    ['diff|diff/table-128k.crv|table-128k.crv', 'diff|diff/table-2k.crv|table-2k.crv'])
 })
 
 test('a subset run gets the full run\'s verdict for its cells', () => {
