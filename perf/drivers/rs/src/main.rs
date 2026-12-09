@@ -65,10 +65,16 @@ macro_rules! ops_02 {
         ops.insert("fmt", Box::new(move |s| fhost.format(s, &w).map(drop).map_err(|e| format!("{e:?}"))));
         // fix: carve-rs has no library fix API; the CLI's apply_fixes is one lint pass with every
         // fixable rule on when nothing needs fixing, which is the case on the generated shapes.
+        // The rule list is the head checkout's; a rule the crate does not know (base) is left out.
         let mut fo = api::LintOptions::default();
         for r in $rules["rules"].as_array().into_iter().flatten() {
             if r.get("fix").is_some() {
-                fo.rules.insert(r["id"].as_str().unwrap().into(), $on);
+                let id: String = r["id"].as_str().unwrap().into();
+                let mut one = api::LintOptions::default();
+                one.rules.insert(id.clone(), $on);
+                if api::lint("", &one).is_ok() {
+                    fo.rules.insert(id, $on);
+                }
             }
         }
         ops.insert("fix", Box::new(move |s| api::lint(s, &fo).map(drop).map_err(|e| format!("{e:?}"))));
