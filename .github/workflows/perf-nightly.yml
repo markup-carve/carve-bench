@@ -107,10 +107,9 @@ jobs:
           - id: include
             ops: include
             docs: ''
-          # renderDiff grows superlinearly on the other shapes until markup-carve/carve#7953 lands in every engine.
           - id: diff
             ops: diff
-            docs: prose,conformance
+            docs: ''
     env:
       REF: ${{ inputs.ref || 'main' }}
       ROUNDS: ${{ inputs.rounds || '3' }}

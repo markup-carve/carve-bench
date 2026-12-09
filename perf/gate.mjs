@@ -13,6 +13,10 @@ export const orderForWarmup = list => {
   return [...list].sort((a, b) => shape(a.src).localeCompare(shape(b.src)) || size(a.src) - size(b.src) || a.src.localeCompare(b.src))
 }
 
+// Ops that run on fewer documents unless docs are named. renderDiff grows superlinearly on the other
+// shapes until markup-carve/carve#7953 lands in every engine.
+export const DEFAULT_DOCS = { diff: ['prose', 'conformance'] }
+
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.
 export function cells(files, { ops = OPS, docs } = {}) {
   const out = []
@@ -21,6 +25,7 @@ export function cells(files, { ops = OPS, docs } = {}) {
     for (const op of OPS) {
       if (!ops.includes(op)) continue
       if (op === 'include' ? !f.startsWith('includes-') : f.startsWith('includes-') && op !== 'parse') continue
+      if (!docs && DEFAULT_DOCS[op] && !DEFAULT_DOCS[op].includes(shape(f))) continue
       out.push({ op, file: op === 'import' ? 'html/' + f.replace(/\.crv$/, '.html') : op === 'diff' ? 'diff/' + f : f, src: f })
     }
   }

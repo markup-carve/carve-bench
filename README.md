@@ -347,7 +347,8 @@ the run and job summary as information only. Ops: `parse`, `render`, `ext` (ever
 `renderDiff` of an earlier version of the document (`diff/<doc>.crv`: lines
 dropped, words changed, paragraphs added) against the document, with both parses
 inside the counted call; the 0.2.0 baselines have no `renderDiff`, so it gates on
-growth and crashes only. The nightly runs it on `prose` and `conformance`. Documents: seven
+growth and crashes only. Without `--doc` it runs on `prose` and `conformance`
+(`DEFAULT_DOCS` in `perf/gate.mjs`). Documents: seven
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
 
