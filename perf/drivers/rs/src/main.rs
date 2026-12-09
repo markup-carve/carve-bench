@@ -1,7 +1,9 @@
 // Rust driver: perf-carve-rs <head|base> <corpus dir> <lint-rules.json>
 // `head` is the carve-rs checkout, `base` the pinned release crate; the feature `base-api-01`
 // selects the 0.1 API for the base; `head-format-options` / `base-format-options` select the
-// `FormatOptions` argument of `Carve::format` (carve-rs after 0.2.0) over `WriteOptions`. JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
+// `FormatOptions` argument of `Carve::format` (carve-rs after 0.2.0) over `WriteOptions`;
+// `head-rule-setting` / `base-rule-setting` select typed `LintOptions::rules` values (`RuleSetting`)
+// over strings. JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
 use std::collections::HashMap;
 use std::ffi::{c_void, CString};
 use std::io::{BufRead, Write};
@@ -41,7 +43,7 @@ const STANDARD: [&str; 11] = ["carve.cite", "carve.codeGroup", "carve.details", 
     "carve.tabs", "carve.wiki"];
 
 macro_rules! ops_02 {
-    ($c:ident, $read:expr, $rules:expr, $fmt:ident) => {{
+    ($c:ident, $read:expr, $rules:expr, $fmt:ident, $on:expr) => {{
         use $c::api;
         let mut ops: HashMap<&'static str, Op> = HashMap::new();
         let o = api::Options::default();
@@ -66,7 +68,7 @@ macro_rules! ops_02 {
         let mut fo = api::LintOptions::default();
         for r in $rules["rules"].as_array().into_iter().flatten() {
             if r.get("fix").is_some() {
-                fo.rules.insert(r["id"].as_str().unwrap().into(), "on".into());
+                fo.rules.insert(r["id"].as_str().unwrap().into(), $on);
             }
         }
         ops.insert("fix", Box::new(move |s| api::lint(s, &fo).map(drop).map_err(|e| format!("{e:?}"))));
@@ -85,6 +87,26 @@ macro_rules! ops_02 {
     }};
 }
 
+#[cfg(feature = "head-rule-setting")]
+fn head_on() -> head::api::RuleSetting {
+    head::api::RuleSetting::On
+}
+
+#[cfg(not(feature = "head-rule-setting"))]
+fn head_on() -> String {
+    "on".into()
+}
+
+#[cfg(all(not(feature = "base-api-01"), feature = "base-rule-setting"))]
+fn base_on() -> base::api::RuleSetting {
+    base::api::RuleSetting::On
+}
+
+#[cfg(all(not(feature = "base-api-01"), not(feature = "base-rule-setting")))]
+fn base_on() -> String {
+    "on".into()
+}
+
 #[cfg(feature = "base-api-01")]
 fn base_ops(_read: Reader, _rules: &serde_json::Value) -> HashMap<&'static str, Op> {
     let mut ops: HashMap<&'static str, Op> = HashMap::new();
@@ -99,22 +121,22 @@ fn base_ops(_read: Reader, _rules: &serde_json::Value) -> HashMap<&'static str, 
 
 #[cfg(all(not(feature = "base-api-01"), feature = "base-format-options"))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(base, read, rules, FormatOptions)
+    ops_02!(base, read, rules, FormatOptions, base_on())
 }
 
 #[cfg(all(not(feature = "base-api-01"), not(feature = "base-format-options")))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(base, read, rules, WriteOptions)
+    ops_02!(base, read, rules, WriteOptions, base_on())
 }
 
 #[cfg(feature = "head-format-options")]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(head, read, rules, FormatOptions)
+    ops_02!(head, read, rules, FormatOptions, head_on())
 }
 
 #[cfg(not(feature = "head-format-options"))]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(head, read, rules, WriteOptions)
+    ops_02!(head, read, rules, WriteOptions, head_on())
 }
 
 fn wait_mark<R: BufRead>(lines: &mut std::io::Lines<R>, mark: &str) {

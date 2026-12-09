@@ -44,6 +44,8 @@ path = ${toml(path.join(H, 'drivers/rs/src/main.rs'))}
 base-api-01 = []
 head-format-options = []
 base-format-options = []
+head-rule-setting = []
+base-rule-setting = []
 
 [dependencies]
 head = { package = ${toml(base.rs.crate)}, path = ${toml(engines.rs)} }
@@ -80,15 +82,21 @@ if (engines.php) {
 // name, and another checkout's build may replace it while this run measures.
 const rsBin = path.join(work, 'perf-carve-rs')
 if (engines.rs) {
-  // carve-rs after 0.2.0 takes FormatOptions in Carve::format; probe each crate's source for it.
-  const formatOptions = dir => fs.readdirSync(path.join(dir, 'src'), { recursive: true })
-    .some(f => f.endsWith('.rs') && /pub struct FormatOptions\b/.test(fs.readFileSync(path.join(dir, 'src', f), 'utf8')))
+  // carve-rs after 0.2.0 takes FormatOptions in Carve::format and RuleSetting values in
+  // LintOptions::rules; probe each crate's source for them.
+  const declares = re => dir => fs.readdirSync(path.join(dir, 'src'), { recursive: true })
+    .some(f => f.endsWith('.rs') && re.test(fs.readFileSync(path.join(dir, 'src', f), 'utf8')))
+  const formatOptions = declares(/pub struct FormatOptions\b/)
+  const ruleSetting = declares(/pub enum RuleSetting\b/)
   const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: rsDir, encoding: 'utf8', maxBuffer: 64 << 20 }))
   const basePkg = meta.packages.find(p => p.name === base.rs.crate && p.version === base.rs.version && p.source)
+  const baseDir = path.dirname(basePkg.manifest_path)
   const enabled = [
     base.api === '0.1' && 'base-api-01',
     formatOptions(engines.rs) && 'head-format-options',
-    base.api !== '0.1' && formatOptions(path.dirname(basePkg.manifest_path)) && 'base-format-options',
+    base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options',
+    ruleSetting(engines.rs) && 'head-rule-setting',
+    base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting',
   ].filter(Boolean)
   const features = enabled.length ? ['--features', enabled.join(',')] : []
   run('cargo', ['build', '--release', ...features], rsDir)
