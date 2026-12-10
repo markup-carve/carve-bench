@@ -100,10 +100,19 @@ jobs:
             docs: footnotes,links,lists,prose,commonmark-core,lists-tables,reference-heavy,spec-includes,spec-syntax-inline,spec-tooling
           - id: import
             ops: import
-            docs: chat,nesting,table,conformance
+            docs: chat,nesting
+          - id: import-table
+            ops: import
+            docs: table,conformance
           - id: import-rest
             ops: import
-            docs: footnotes,links,lists,prose,commonmark-core,lists-tables,reference-heavy,spec-includes,spec-syntax-inline,spec-tooling
+            docs: footnotes,links
+          - id: import-lists-prose
+            ops: import
+            docs: lists,prose
+          - id: import-real
+            ops: import
+            docs: commonmark-core,lists-tables,reference-heavy,spec-includes,spec-syntax-inline,spec-tooling
           - id: include
             ops: include
             docs: ''
