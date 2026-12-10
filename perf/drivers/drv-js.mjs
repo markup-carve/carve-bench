@@ -16,12 +16,13 @@ if (api === '0.2') {
   const m = await load('index.js')
   const x = await load('extensions.js')
   const imp = await load('import.js')
-  const tabs = { extensions: m.tabsExtensions, renderers: { 'carve.tabs': x.standardTabsRenderer() } }
+  const typedTabs = typeof x.tabs === 'function'
+  const tabs = typedTabs ? x.tabs() : { extensions: m.tabsExtensions, renderers: { 'carve.tabs': x.standardTabsRenderer() } }
   const bundle = x.withExtensions(x.codeGroup(), x.mathBlock(), x.mermaid(), x.details(), x.spoiler(), x.citations(),
     x.wikilinks(), { extensions: x.imgFenceExtensions, renderers: x.imgFenceRenderers }, tabs)
   const { transforms, ...extOpts } = bundle
   const resolver = req => {
-    try { return { text: read(req.path), id: req.path } } catch { return { error: 'not_found' } }
+    try { return { text: read(req.path), id: req.path } } catch { return { error: typedTabs ? 'not-found' : 'not_found' } }
   }
   ops = {
     parse: s => m.parse(s),
