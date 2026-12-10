@@ -1,5 +1,5 @@
-// Rust driver: perf-carve-rs <head|base> <corpus dir> <lint-rules.json>
-// `head` is the carve-rs checkout, `base` the pinned release crate; the feature `base-api-01`
+// Rust driver: perf-carve-rs-<head|base> <head|base> <corpus dir> <lint-rules.json>
+// Each binary links one engine version. The feature `base-api-01`
 // selects the 0.1 API for the base; `head-format-options` / `base-format-options` select the
 // `FormatOptions` argument of `Carve::format` (carve-rs after 0.2.0) over `WriteOptions`;
 // `head-rule-setting` / `base-rule-setting` select typed `LintOptions::rules` values (`RuleSetting`)
@@ -110,27 +110,27 @@ macro_rules! diff_op {
     }};
 }
 
-#[cfg(feature = "head-rule-setting")]
+#[cfg(all(feature = "head-driver", feature = "head-rule-setting"))]
 fn head_on() -> head::api::RuleSetting {
     head::api::RuleSetting::On
 }
 
-#[cfg(not(feature = "head-rule-setting"))]
+#[cfg(all(feature = "head-driver", not(feature = "head-rule-setting")))]
 fn head_on() -> String {
     "on".into()
 }
 
-#[cfg(all(not(feature = "base-api-01"), feature = "base-rule-setting"))]
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-rule-setting"))]
 fn base_on() -> base::api::RuleSetting {
     base::api::RuleSetting::On
 }
 
-#[cfg(all(not(feature = "base-api-01"), not(feature = "base-rule-setting")))]
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), not(feature = "base-rule-setting")))]
 fn base_on() -> String {
     "on".into()
 }
 
-#[cfg(feature = "base-api-01")]
+#[cfg(all(feature = "base-driver", feature = "base-api-01"))]
 fn base_ops(_read: Reader, _rules: &serde_json::Value) -> HashMap<&'static str, Op> {
     let mut ops: HashMap<&'static str, Op> = HashMap::new();
     ops.insert("parse", Box::new(|s| { let _ = base::parse(s); Ok(()) }));
@@ -142,22 +142,22 @@ fn base_ops(_read: Reader, _rules: &serde_json::Value) -> HashMap<&'static str, 
     ops
 }
 
-#[cfg(all(not(feature = "base-api-01"), feature = "base-format-options"))]
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-format-options"))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
     ops_02!(base, read, rules, FormatOptions, base_on())
 }
 
-#[cfg(all(not(feature = "base-api-01"), not(feature = "base-format-options")))]
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), not(feature = "base-format-options")))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
     ops_02!(base, read, rules, WriteOptions, base_on())
 }
 
-#[cfg(feature = "head-format-options")]
+#[cfg(all(feature = "head-driver", feature = "head-format-options"))]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
     ops_02!(head, read, rules, FormatOptions, head_on())
 }
 
-#[cfg(not(feature = "head-format-options"))]
+#[cfg(all(feature = "head-driver", not(feature = "head-format-options")))]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
     ops_02!(head, read, rules, WriteOptions, head_on())
 }
@@ -187,16 +187,16 @@ fn main() {
     });
     let rules: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&rules_path).unwrap()).unwrap();
     #[allow(unused_mut)]
-    let mut ops = match which.as_str() {
-        "head" => head_ops(read.clone(), &rules),
-        "base" => base_ops(read.clone(), &rules),
-        w => panic!("unknown driver {w}"),
-    };
-    #[cfg(feature = "head-render-diff")]
+    #[cfg(feature = "head-driver")]
+    let mut ops = { assert_eq!(which, "head"); head_ops(read.clone(), &rules) };
+    #[allow(unused_mut)]
+    #[cfg(feature = "base-driver")]
+    let mut ops = { assert_eq!(which, "base"); base_ops(read.clone(), &rules) };
+    #[cfg(all(feature = "head-driver", feature = "head-render-diff"))]
     if which == "head" {
         ops.insert("diff", diff_op!(head));
     }
-    #[cfg(all(not(feature = "base-api-01"), feature = "base-render-diff"))]
+    #[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-render-diff"))]
     if which == "base" {
         ops.insert("diff", diff_op!(base));
     }

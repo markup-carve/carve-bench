@@ -150,7 +150,9 @@ jobs:
         run: node perf/setup.mjs --js $WORK/engines/carve-js --php $WORK/engines/carve-php --rs $WORK/engines/carve-rs --rs-manifest-only
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: perf/.work/rs -> target
+          workspaces: |
+            perf/.work/rs-head -> target
+            perf/.work/rs-base -> target
           cache-on-failure: true
 
       - name: Build engines, install baselines, generate corpus

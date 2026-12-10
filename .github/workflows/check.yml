@@ -34,7 +34,7 @@ jobs:
       - name: Tests
         run: npm test
       - name: Perf gate verdict tests
-        run: node --test perf/test-gate.mjs perf/test-instruction-gate.mjs perf/test-merge.mjs
+        run: node --test perf/test-gate.mjs perf/test-instruction-gate.mjs perf/test-merge.mjs perf/test-setup.mjs
       - name: Tables and charts match the committed results
         run: |
           node scripts/report.mjs results
