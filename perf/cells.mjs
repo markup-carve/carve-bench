@@ -39,9 +39,9 @@ let gated = 0
 const line = (ok, ...cols) => lines.push([ok, ...cols].join('  '))
 for (const r of v.rows) {
   const c = r[engine], d = doc(r.file)
-  if (c.err) { line(failed('error', r.op, d) ? 'FAIL' : 'NOTE', 'error ', r.op.padEnd(7), d.padEnd(22), c.err.slice(0, 160)); continue }
+  if (c.err) { line(failed('error', r.op, d) ? 'FAIL' : 'NOTE', 'error ', r.op.padEnd(7), d.padEnd(22), c.err.slice(0, 160), `(limit ${c.limit})`); continue }
   if (c.ratio === undefined) {
-    if (c.head !== undefined) line('NOTE', 'none  ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ${unit}`, 'no baseline cell, not gated by ratio')
+    if (c.head !== undefined) line('NOTE', 'none  ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ${unit}`, `no baseline cell, ratio limit ${c.limit} not gated`)
     continue
   }
   if (!c.quiet) gated++
