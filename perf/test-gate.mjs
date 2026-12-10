@@ -49,7 +49,20 @@ test('a fabricated slow cell fails with exit code 1', () => {
   const r = compare('slow', { ...ok, 'lint|prose-32k.crv|rs-head': 20, 'lint|prose-32k.crv|rs-base': 10 })
   assert.equal(r.status, 1)
   assert.deepEqual(r.verdict.failures.map(f => [f.check, f.engine, f.op, f.doc]), [['ratio', 'rs', 'lint', 'prose-32k']])
-  assert.match(r.md, /\| ratio \| rs \| lint \| prose-32k \| 20\.0 \| 10\.0 \| 2\.00x \|/)
+  assert.match(r.md, /\| ratio \| rs \| lint \| prose-32k \| 20\.0 \| 10\.0 \| 2\.00x \| 1\.1x \|/)
+})
+
+test('the report prints the applied ratio limit for PHP parse and default cells', () => {
+  const r = compare('typed-parse-limit', {
+    'parse|prose-8k.crv|php-head': 15,
+    'parse|prose-8k.crv|php-base': 10,
+    'render|prose-8k.crv|php-head': 15,
+    'render|prose-8k.crv|php-base': 10,
+  })
+  assert.equal(r.status, 1)
+  assert.deepEqual(r.verdict.failures.map(f => [f.engine, f.op]), [['php', 'render']])
+  assert.match(r.md, /\| parse \| prose-8k \|[^\n]*\| 1\.50 \| 1\.6x \|/)
+  assert.match(r.md, /\| render \| prose-8k \|[^\n]*\| 1\.50 \| 1\.1x \|/)
 })
 
 test('a 2 KB cell under minMs reports but does not gate', () => {

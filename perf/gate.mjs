@@ -17,6 +17,8 @@ export const orderForWarmup = list => {
 // shapes until markup-carve/carve#7953 lands in every engine.
 export const DEFAULT_DOCS = { diff: ['prose', 'conformance'] }
 
+export const ratioLimit = (limits, engine, op) => limits.ratioByEngineOperation?.[engine]?.[op] ?? limits.ratio
+
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.
 export function cells(files, { ops = OPS, docs } = {}) {
   const out = []
@@ -71,7 +73,8 @@ export function verdict(run) {
       const paired = metric === 'instructions' && hm !== undefined && bm !== undefined && h.instructions.length === b.instructions.length
         ? med(h.instructions.map((count, i) => count / b.instructions[i]))
         : undefined
-      row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
+      const limit = ratioLimit(run.config.limits, e, op)
+      row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), limit, ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
       const he = realErr(h)
       if (he) {
         row[e].err = he
@@ -82,7 +85,7 @@ export function verdict(run) {
       if (row[e].ratio === undefined) continue
       compared++
       if (metric !== 'instructions' && /-2k\.crv$/.test(f) && row[e].headMs !== undefined && row[e].headMs < MIN) { row[e].quiet = true; continue }
-      if (row[e].ratio > RATIO) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), head: hm, base: bm, value: row[e].ratio })
+      if (row[e].ratio > limit) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), head: hm, base: bm, value: row[e].ratio, limit })
     }
     rows.push(row)
   }
