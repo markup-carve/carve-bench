@@ -24,6 +24,7 @@ if ($api === '0.2') {
         'carve.imgFence.img', 'carve.mathBlock', 'carve.spoiler', 'carve.spoilerBlock', 'carve.tabs', 'carve.wiki'];
     // The typed API (carve-php 0.2.1) takes Options objects, enums and resolver records instead of arrays and strings.
     $optionsClass = class_exists(\MarkupCarve\Carve\Options::class)
+        && enum_exists(\MarkupCarve\Carve\Option\RenderMode::class)
         ? \MarkupCarve\Carve\Options::class
         : (class_exists(\MarkupCarve\Carve\Generated\Options::class) ? \MarkupCarve\Carve\Generated\Options::class : null);
     $ops = $optionsClass !== null ? typedOps($names, $read, $optionsClass) : arrayOps($names, $read);
