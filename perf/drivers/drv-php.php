@@ -23,7 +23,10 @@ if ($api === '0.2') {
     $names = ['carve.cite', 'carve.codeGroup', 'carve.details', 'carve.fencedRender.mermaid', 'carve.imgFence.image',
         'carve.imgFence.img', 'carve.mathBlock', 'carve.spoiler', 'carve.spoilerBlock', 'carve.tabs', 'carve.wiki'];
     // The typed API (carve-php 0.2.1) takes Options objects, enums and resolver records instead of arrays and strings.
-    $ops = class_exists(\MarkupCarve\Carve\Generated\Options::class) ? typedOps($names, $read) : arrayOps($names, $read);
+    $optionsClass = class_exists(\MarkupCarve\Carve\Options::class)
+        ? \MarkupCarve\Carve\Options::class
+        : (class_exists(\MarkupCarve\Carve\Generated\Options::class) ? \MarkupCarve\Carve\Generated\Options::class : null);
+    $ops = $optionsClass !== null ? typedOps($names, $read, $optionsClass) : arrayOps($names, $read);
     if (method_exists(\MarkupCarve\Carve\Carve::class, 'renderDiff')) {
         $ops['diff'] = static function (string $s): string {
             [$before, $after] = explode("\0", $s, 2);
@@ -75,14 +78,19 @@ function arrayOps(array $names, Closure $read): array
  * @param list<string> $names
  * @return array<string, Closure>
  */
-function typedOps(array $names, Closure $read): array
+function typedOps(array $names, Closure $read, string $optionsClass): array
 {
     $standard = \MarkupCarve\Carve\Extension\Standard::class;
+    $optionNamespace = substr($optionsClass, 0, -strlen('Options')) . 'Option\\';
+    $renderModeClass = $optionNamespace . 'RenderMode';
+    $standardRendererClass = $optionNamespace . 'StandardRenderer';
+    $renderersClass = $optionNamespace . 'Renderers';
+    $includesClass = $optionNamespace . 'Includes';
     // Standard::renderer() took the mode as a string on typed-api commits before the RenderMode enum.
     $modeType = (new ReflectionMethod($standard, 'renderer'))->getParameters()[1]->getType();
     $mode = $modeType instanceof ReflectionNamedType && $modeType->getName() === 'string'
         ? 'interactive'
-        : \MarkupCarve\Carve\Generated\Option\RenderMode::Interactive;
+        : $renderModeClass::Interactive;
     // carve.spoiler and carve.spoilerBlock each register both halves; 0.2.0 dropped the repeat by name.
     $definitions = [];
     foreach ($names as $n) {
@@ -93,12 +101,12 @@ function typedOps(array $names, Closure $read): array
     $renderers = [];
     foreach ($names as $n) {
         if ($standard::renderer($n, $mode) !== null) {
-            $renderers[$n] = new \MarkupCarve\Carve\Generated\Option\StandardRenderer();
+            $renderers[$n] = new $standardRendererClass();
         }
     }
-    $extOpts = new \MarkupCarve\Carve\Generated\Options(
+    $extOpts = new $optionsClass(
         extensions: array_values($definitions),
-        renderers: new \MarkupCarve\Carve\Generated\Option\Renderers($renderers),
+        renderers: new $renderersClass($renderers),
     );
     // Earlier typed-api commits had Options before the IncludeRequest/IncludeResponse resolver records.
     $resolver = class_exists(\MarkupCarve\Carve\Include\IncludeRequest::class)
@@ -108,8 +116,8 @@ function typedOps(array $names, Closure $read): array
         )
         : static fn (array $req): array => ['text' => $read($req['path']), 'id' => $req['path']];
     $import = method_exists(\MarkupCarve\Carve\Carve::class, 'importHtml') ? 'importHtml' : 'importDocument';
-    $includeOpts = new \MarkupCarve\Carve\Generated\Options(
-        includes: new \MarkupCarve\Carve\Generated\Option\Includes($resolver, file: 'entry.crv'),
+    $includeOpts = new $optionsClass(
+        includes: new $includesClass($resolver, file: 'entry.crv'),
     );
 
     return [
