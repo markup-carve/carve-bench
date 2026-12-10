@@ -24,12 +24,14 @@ const run = (cmd, args, cwd) => { console.error(`$ (${path.relative(process.cwd(
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8' }).trim()
 fs.mkdirSync(work, { recursive: true })
 
-// Rust driver manifest: the checkout as `head`, the pinned release crate as `base`.
-const rsDir = path.join(work, 'rs')
+// Build each side in its own Cargo graph: the checkout and release can require incompatible
+// exact versions of a dependency while retaining the same package version.
+const rsDirs = Object.fromEntries(['head', 'base'].map(side => [side, path.join(work, `rs-${side}`)]))
 const toml = s => JSON.stringify(s)
-if (engines.rs) fs.mkdirSync(rsDir, { recursive: true })
-if (engines.rs) fs.writeFileSync(path.join(rsDir, 'Cargo.toml'), `[package]
-name = "perf-carve-rs"
+for (const [side, rsDir] of Object.entries(engines.rs ? rsDirs : {})) {
+  fs.mkdirSync(rsDir, { recursive: true })
+  fs.writeFileSync(path.join(rsDir, 'Cargo.toml'), `[package]
+name = "perf-carve-rs-${side}"
 version = "0.0.0"
 edition = "2021"
 publish = false
@@ -37,10 +39,12 @@ publish = false
 [workspace]
 
 [[bin]]
-name = "perf-carve-rs"
+name = "perf-carve-rs-${side}"
 path = ${toml(path.join(H, 'drivers/rs/src/main.rs'))}
 
 [features]
+head-driver = []
+base-driver = []
 base-api-01 = []
 head-format-options = []
 base-format-options = []
@@ -50,14 +54,14 @@ head-render-diff = []
 base-render-diff = []
 
 [dependencies]
-head = { package = ${toml(base.rs.crate)}, path = ${toml(engines.rs)} }
-base = { package = ${toml(base.rs.crate)}, version = ${toml('=' + base.rs.version)} }
+${side} = { package = ${toml(base.rs.crate)}, ${side === 'head' ? `path = ${toml(engines.rs)}` : `version = ${toml('=' + base.rs.version)}`} }
 serde_json = "1"
 
 [profile.release]
 lto = "thin"
 codegen-units = 1
 `)
+}
 if (flag('rs-manifest-only')) process.exit(0)
 
 if (!flag('no-engine-build')) {
@@ -80,9 +84,8 @@ if (engines.php) {
   run('composer', ['update', '--no-dev', '--no-interaction', '--prefer-dist'], basePhp)
 }
 
-// The driver binary is copied into the work dir: a shared CARGO_TARGET_DIR holds one binary per
-// name, and another checkout's build may replace it while this run measures.
-const rsBin = path.join(work, 'perf-carve-rs')
+// Copy both driver binaries into the work dir: a shared CARGO_TARGET_DIR can be rebuilt by
+// another checkout while this run measures.
 if (engines.rs) {
   // carve-rs after 0.2.0 takes FormatOptions in Carve::format and RuleSetting values in
   // LintOptions::rules; probe each crate's source for them.
@@ -91,23 +94,20 @@ if (engines.rs) {
   const formatOptions = declares(/pub struct FormatOptions\b/)
   const ruleSetting = declares(/pub enum RuleSetting\b/)
   const renderDiff = declares(/pub fn render_diff\b/)
-  const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: rsDir, encoding: 'utf8', maxBuffer: 64 << 20 }))
+  const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: rsDirs.base, encoding: 'utf8', maxBuffer: 64 << 20 }))
   const basePkg = meta.packages.find(p => p.name === base.rs.crate && p.version === base.rs.version && p.source)
   const baseDir = path.dirname(basePkg.manifest_path)
-  const enabled = [
-    base.api === '0.1' && 'base-api-01',
-    formatOptions(engines.rs) && 'head-format-options',
-    base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options',
-    ruleSetting(engines.rs) && 'head-rule-setting',
-    base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting',
-    renderDiff(engines.rs) && 'head-render-diff',
-    base.api !== '0.1' && renderDiff(baseDir) && 'base-render-diff',
-  ].filter(Boolean)
-  const features = enabled.length ? ['--features', enabled.join(',')] : []
-  run('cargo', ['build', '--release', ...features], rsDir)
-  const target = process.env.CARGO_TARGET_DIR ? path.resolve(process.env.CARGO_TARGET_DIR) : path.join(rsDir, 'target')
-  fs.copyFileSync(path.join(target, 'release/perf-carve-rs'), rsBin)
-  fs.chmodSync(rsBin, 0o755)
+  const rsFeatures = {
+    head: ['head-driver', formatOptions(engines.rs) && 'head-format-options', ruleSetting(engines.rs) && 'head-rule-setting', renderDiff(engines.rs) && 'head-render-diff'],
+    base: ['base-driver', base.api === '0.1' && 'base-api-01', base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options', base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting', base.api !== '0.1' && renderDiff(baseDir) && 'base-render-diff'],
+  }
+  for (const [side, rsDir] of Object.entries(rsDirs)) {
+    run('cargo', ['build', '--release', '--features', rsFeatures[side].filter(Boolean).join(',')], rsDir)
+    const sideTarget = process.env.CARGO_TARGET_DIR ? path.resolve(process.env.CARGO_TARGET_DIR) : path.join(rsDir, 'target')
+    const sideBin = path.join(work, `perf-carve-rs-${side}`)
+    fs.copyFileSync(path.join(sideTarget, 'release', `perf-carve-rs-${side}`), sideBin)
+    fs.chmodSync(sideBin, 0o755)
+  }
 }
 
 const baseJsDist = path.join(baseJs, 'node_modules', base.js.package, 'dist')
@@ -123,7 +123,7 @@ const setup = {
   drivers: {
     js: engines.js && { head: path.join(engines.js, 'dist'), base: baseJsDist },
     php: engines.php && { head: path.join(engines.php, 'vendor/autoload.php'), base: path.join(basePhp, 'vendor/autoload.php') },
-    rs: engines.rs && { bin: rsBin, rules: path.join(engines.rs, 'spec-data/lint-rules.json') },
+    rs: engines.rs && { head: path.join(work, 'perf-carve-rs-head'), base: path.join(work, 'perf-carve-rs-base'), rules: path.join(engines.rs, 'spec-data/lint-rules.json') },
   },
 }
 fs.writeFileSync(path.join(work, 'setup.json'), JSON.stringify(setup, null, 2) + '\n')

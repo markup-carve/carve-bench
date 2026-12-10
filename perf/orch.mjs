@@ -33,8 +33,8 @@ const ALL = {
   'js-base': ['node', [path.join(H, 'drivers/drv-js.mjs'), api, D.js?.base, C]],
   'php-head': ['php', [...php, path.join(H, 'drivers/drv-php.php'), '0.2', D.php?.head, C]],
   'php-base': ['php', [...php, path.join(H, 'drivers/drv-php.php'), api, D.php?.base, C]],
-  'rs-head': [D.rs?.bin, ['head', C, D.rs?.rules]],
-  'rs-base': [D.rs?.bin, ['base', C, D.rs?.rules]],
+  'rs-head': [D.rs?.head, ['head', C, D.rs?.rules]],
+  'rs-base': [D.rs?.base, ['base', C, D.rs?.rules]],
 }
 for (const e of only || []) if (!setup.head[e]) throw new Error(`--engines ${e}: not in ${path.join(work, 'setup.json')}`)
 const ENGINES = Object.fromEntries(Object.entries(ALL).filter(([n]) => (only || Object.keys(setup.head)).includes(n.split('-')[0])))
