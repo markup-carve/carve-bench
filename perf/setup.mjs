@@ -52,6 +52,10 @@ head-rule-setting = []
 base-rule-setting = []
 head-render-diff = []
 base-render-diff = []
+head-split-options = []
+base-split-options = []
+head-include-answer = []
+base-include-answer = []
 
 [dependencies]
 ${side} = { package = ${toml(base.rs.crate)}, ${side === 'head' ? `path = ${toml(engines.rs)}` : `version = ${toml('=' + base.rs.version)}`} }
@@ -87,19 +91,21 @@ if (engines.php) {
 // Copy both driver binaries into the work dir: a shared CARGO_TARGET_DIR can be rebuilt by
 // another checkout while this run measures.
 if (engines.rs) {
-  // carve-rs after 0.2.0 takes FormatOptions in Carve::format and RuleSetting values in
-  // LintOptions::rules; probe each crate's source for them.
+  // carve-rs after 0.2.0 takes FormatOptions in Carve::format, RuleSetting values in
+  // LintOptions::rules and split ParseOptions/RenderOptions; probe each crate's source for them.
   const declares = re => dir => fs.readdirSync(path.join(dir, 'src'), { recursive: true })
     .some(f => f.endsWith('.rs') && re.test(fs.readFileSync(path.join(dir, 'src', f), 'utf8')))
   const formatOptions = declares(/pub struct FormatOptions\b/)
   const ruleSetting = declares(/pub enum RuleSetting\b/)
   const renderDiff = declares(/pub fn render_diff\b/)
+  const splitOptions = declares(/pub struct RenderOptions\b/)
+  const includeAnswer = declares(/pub struct IncludeAnswer\b/)
   const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: rsDirs.base, encoding: 'utf8', maxBuffer: 64 << 20 }))
   const basePkg = meta.packages.find(p => p.name === base.rs.crate && p.version === base.rs.version && p.source)
   const baseDir = path.dirname(basePkg.manifest_path)
   const rsFeatures = {
-    head: ['head-driver', formatOptions(engines.rs) && 'head-format-options', ruleSetting(engines.rs) && 'head-rule-setting', renderDiff(engines.rs) && 'head-render-diff'],
-    base: ['base-driver', base.api === '0.1' && 'base-api-01', base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options', base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting', base.api !== '0.1' && renderDiff(baseDir) && 'base-render-diff'],
+    head: ['head-driver', formatOptions(engines.rs) && 'head-format-options', ruleSetting(engines.rs) && 'head-rule-setting', renderDiff(engines.rs) && 'head-render-diff', splitOptions(engines.rs) && 'head-split-options', includeAnswer(engines.rs) && 'head-include-answer'],
+    base: ['base-driver', base.api === '0.1' && 'base-api-01', base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options', base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting', base.api !== '0.1' && renderDiff(baseDir) && 'base-render-diff', base.api !== '0.1' && splitOptions(baseDir) && 'base-split-options', base.api !== '0.1' && includeAnswer(baseDir) && 'base-include-answer'],
   }
   for (const [side, rsDir] of Object.entries(rsDirs)) {
     run('cargo', ['build', '--release', '--features', rsFeatures[side].filter(Boolean).join(',')], rsDir)
