@@ -57,7 +57,7 @@ class DocumentLinter {}
     'G',
     'R',
   ].join('\n') + '\n'
-  const run = spawnSync('php', ['-d', 'zend.enable_gc=1', driver, '0.1', autoload, dir], {
+  const run = spawnSync('php', ['-d', 'zend.enable_gc=1', '-d', 'ffi.enable=1', driver, '0.1', autoload, dir], {
     input: requests, encoding: 'utf8', env: { ...process.env, PERF_COUNT_SO: counter, CALL_LOG: calls },
   })
   assert.equal(run.status, 0, run.stderr)
