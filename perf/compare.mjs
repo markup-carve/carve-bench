@@ -21,7 +21,7 @@ L.push(`# Perf gate: ${pass ? 'PASS' : 'FAIL'} on ${ref}`, '')
 L.push(`Head: ${heads}. Baseline ${S.baseline.label}: carve-js ${S.baseline.js}, carve-php ${S.baseline.php}, carve-rs ${S.baseline.rs}.`, '')
 const where = run.shards ? `${run.shards.length} parallel runners; each shard records its own load` : `${run.host.cpus} CPUs (${run.host.model}), load at round ends ${run.load.map(l => l[0].toFixed(1)).join(', ')}`
 L.push(`Run ${run.started} to ${run.ended || '(unfinished)'}, ${run.rounds} rounds, ${where}. Gate metric: ${measure}${counted ? ` (${run.counter})` : ''}.`, '')
-L.push(`Limits: ${counted ? 'median of paired head/base round ratios' : 'head/base median'} at most ${RATIO}x; 32 to 128 KB growth exponent (both trimmed and fastest-call estimates) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. ${counted ? 'Every cell, including 2 KB, is gated by instructions.' : `2 KB cells under ${MIN} ms do not gate.`} Elapsed time is informational only.`, '')
+L.push(`Limits: ${counted ? 'median of paired head/base round ratios' : 'head/base median'} at most ${RATIO}x by default, with per-cell overrides shown below; 32 to 128 KB growth exponent (both trimmed and fastest-call estimates) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. ${counted ? 'Every cell, including 2 KB, is gated by instructions.' : `2 KB cells under ${MIN} ms do not gate.`} Elapsed time is informational only.`, '')
 L.push(pass ? `${compared} head/base cells and ${growth.length} growth pairs within limits.` : `${failures.length} failures (${compared} head/base cells, ${growth.length} growth pairs checked).`, '')
 const remeasured = growth.filter(g => g.remeasure)
 if (remeasured.length) {
@@ -34,20 +34,20 @@ if (remeasured.length) {
   L.push('')
 }
 if (!pass) {
-  L.push(`| check | engine | op | document | head ${unit} | base ${unit} | value |`, '|---|---|---|---|---:|---:|---:|')
+  L.push(`| check | engine | op | document | head ${unit} | base ${unit} | value | limit |`, '|---|---|---|---|---:|---:|---:|---:|')
   for (const x of failures) {
-    if (x.check === 'error') L.push(`| error | ${x.engine} | ${x.op} | ${x.doc} | - | - | ${x.detail.replace(/\|/g, '\\|').slice(0, 120)} |`)
-    else if (x.check === 'growth') L.push(`| growth | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} (128k) | ${fmt(x.base)} (32k) | trimmed exp ${x.value.toFixed(2)}, fastest exp ${x.fastExp.toFixed(2)}${x.baseExp === undefined ? '' : `, base ${x.baseExp.toFixed(2)}/${x.fastBaseExp.toFixed(2)}`} |`)
-    else L.push(`| ratio | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} | ${fmt(x.base)} | ${x.value.toFixed(2)}x |`)
+    if (x.check === 'error') L.push(`| error | ${x.engine} | ${x.op} | ${x.doc} | - | - | ${x.detail.replace(/\|/g, '\\|').slice(0, 120)} | - |`)
+    else if (x.check === 'growth') L.push(`| growth | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} (128k) | ${fmt(x.base)} (32k) | trimmed exp ${x.value.toFixed(2)}, fastest exp ${x.fastExp.toFixed(2)}${x.baseExp === undefined ? '' : `, base ${x.baseExp.toFixed(2)}/${x.fastBaseExp.toFixed(2)}`} | ${EXP} |`)
+    else L.push(`| ratio | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} | ${fmt(x.base)} | ${x.value.toFixed(2)}x | ${x.limit}x |`)
   }
   L.push('')
 }
 for (const n of notes) L.push(`- ${n}`)
 if (notes.length) L.push('')
 L.push(`<details><summary>All cells (median ${unit}, head/base; elapsed ms in run artifact)</summary>`, '')
-L.push('| op | document | js | js base | js x | php | php base | php x | rs | rs base | rs x |', '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
+L.push('| op | document | js | js base | js x | js limit | php | php base | php x | php limit | rs | rs base | rs x | rs limit |', '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
 for (const r of rows) {
-  const c = e => { const v = r[e]; return [fmt(v.head), fmt(v.base), v.ratio === undefined ? '-' : `${v.ratio.toFixed(2)}${v.quiet ? ' (quiet)' : ''}`] }
+  const c = e => { const v = r[e]; return [fmt(v.head), fmt(v.base), v.ratio === undefined ? '-' : `${v.ratio.toFixed(2)}${v.quiet ? ' (quiet)' : ''}`, `${v.limit}x`] }
   L.push(`| ${r.op} | ${doc(r.file)} | ${ENG.flatMap(c).join(' | ')} |`)
 }
 L.push('', '</details>', '')

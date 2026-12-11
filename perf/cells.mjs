@@ -29,7 +29,7 @@ node('orch.mjs', [out, '--work', work, '--engines', engine, ...(ops ? ['--ops', 
 
 const run = JSON.parse(fs.readFileSync(out, 'utf8'))
 const v = verdict(run)
-const { ratio: RATIO, exponent: EXP, minMs: MIN } = v.limits
+const { exponent: EXP, minMs: MIN } = v.limits
 const unit = run.metric === 'instructions' ? 'instructions' : 'ms'
 const f2 = x => x === undefined ? '-' : x.toFixed(2)
 const failed = (check, op, doc) => v.failures.some(x => x.check === check && x.engine === engine && x.op === op && x.doc === doc)
@@ -39,13 +39,13 @@ let gated = 0
 const line = (ok, ...cols) => lines.push([ok, ...cols].join('  '))
 for (const r of v.rows) {
   const c = r[engine], d = doc(r.file)
-  if (c.err) { line(failed('error', r.op, d) ? 'FAIL' : 'NOTE', 'error ', r.op.padEnd(7), d.padEnd(22), c.err.slice(0, 160)); continue }
+  if (c.err) { line(failed('error', r.op, d) ? 'FAIL' : 'NOTE', 'error ', r.op.padEnd(7), d.padEnd(22), c.err.slice(0, 160), `(limit ${c.limit})`); continue }
   if (c.ratio === undefined) {
-    if (c.head !== undefined) line('NOTE', 'none  ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ${unit}`, 'no baseline cell, not gated by ratio')
+    if (c.head !== undefined) line('NOTE', 'none  ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ${unit}`, `no baseline cell, ratio limit ${c.limit} not gated`)
     continue
   }
   if (!c.quiet) gated++
-  const tail = c.quiet ? `(quiet: 2 KB under ${MIN} ms, not gated)` : `(limit ${RATIO})`
+  const tail = c.quiet ? `(quiet: 2 KB under ${MIN} ms, limit ${c.limit} not gated)` : `(limit ${c.limit})`
   line(failed('ratio', r.op, d) ? 'FAIL' : 'PASS', 'ratio ', r.op.padEnd(7), d.padEnd(22), `head ${f2(c.head)} ${unit}`, `base ${f2(c.base)} ${unit}`, `ratio ${f2(c.ratio)}`, tail)
 }
 for (const g of v.growth.filter(g => g.engine === engine)) {

@@ -24,6 +24,19 @@ test('a 15 percent instruction increase fails exactly its cell', () => {
   assert.equal(v.rows.find(r => r.op === 'parse').js.headMs, 9)
 })
 
+test('PHP typed parse uses its engine-operation limit for every document size', () => {
+  const items = ['prose-2k.crv', 'table-128k.crv'].flatMap(file => [
+    sample('parse', file, 'php', 'base', 1e6, 2), sample('parse', file, 'php', 'head', 1.5e6, 2),
+  ])
+  items.push(sample('render', 'prose-8k.crv', 'php', 'base', 1e6, 2), sample('render', 'prose-8k.crv', 'php', 'head', 1.5e6, 2))
+  items.push(sample('parse', 'prose-8k.crv', 'js', 'base', 1e6, 2), sample('parse', 'prose-8k.crv', 'js', 'head', 1.5e6, 2))
+  const v = verdict(make(...items))
+  assert.deepEqual(v.failures.map(f => [f.engine, f.op]), [['js', 'parse'], ['php', 'render']])
+  assert.equal(v.rows.find(r => r.file === 'prose-2k.crv').php.limit, 1.6)
+  assert.equal(v.rows.find(r => r.file === 'table-128k.crv').php.limit, 1.6)
+  assert.equal(v.rows.find(r => r.op === 'render').php.limit, 1.1)
+})
+
 test('elapsed time cannot fail an instruction-count cell', () => {
   const v = verdict(make(sample('render', 'prose-32k.crv', 'php', 'base', 5e6, 2), sample('render', 'prose-32k.crv', 'php', 'head', 5e6, 20)))
   assert.equal(v.pass, true)
