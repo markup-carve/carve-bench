@@ -40,6 +40,32 @@ test('merge discards duplicate supplemental parse cells from render shards', () 
   assert.deepEqual(merged.supplementalOps, [])
 })
 
+test('a merged render limit uses its own shard parse count when counters differ', () => {
+  const phpConfig = { limits: { ratio: 1.1, ratioByEngineOperation: { php: { parse: 1.6 } }, exponent: 1.2, minMs: 0.5 } }
+  const parse = shard('parse', 750, 500)
+  const render = shard('render', 130, 100)
+  for (const run of [parse, render]) {
+    run.config = phpConfig
+    run.setup = { baseline: setup.baseline, head: { php: { commit: 'abc' } } }
+  }
+  parse.counter = 'callgrind'
+  render.counter = 'perf'
+  parse.cells = Object.fromEntries(['head', 'base'].map(side => [`parse|prose-8k.crv|php-${side}`, {
+    op: 'parse', file: 'prose-8k.crv', engine: `php-${side}`, instructions: [500, 500], ns: [1e6, 1e6],
+  }]))
+  render.cells = Object.fromEntries(['head', 'base'].map(side => [`render|prose-8k.crv|php-${side}`, {
+    op: 'render', file: 'prose-8k.crv', engine: `php-${side}`, instructions: [side === 'head' ? 130 : 100, side === 'head' ? 130 : 100], ns: [1e6, 1e6],
+  }]))
+  render.cells['parse|prose-8k.crv|php-base'] = {
+    op: 'parse', file: 'prose-8k.crv', engine: 'php-base', instructions: [50, 50], ns: [1e6, 1e6],
+  }
+  render.supplementalOps = ['parse']
+  const merged = mergeRuns([parse, render])
+  const result = verdict(merged)
+  assert.equal(result.rows.find(row => row.op === 'render').php.limit, 1.35)
+  assert.equal(result.pass, true)
+})
+
 test('a partial set of operation shards cannot become a full verdict', () => {
   const run = mergeRuns([shard('parse', 100, 100), shard('lint', 100, 100)])
   run.files = ['parse-8k.crv', 'lint-8k.crv']

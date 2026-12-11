@@ -89,7 +89,7 @@ export function verdict(run) {
       const paired = metric === 'instructions' && hm !== undefined && bm !== undefined && h.instructions.length === b.instructions.length
         ? med(h.instructions.map((count, i) => count / b.instructions[i]))
         : undefined
-      const parseBase = value(cell('parse', f, `${e}-base`))
+      const parseBase = value(run.parseShares?.[`${op}|${f}|${e}`] ?? cell('parse', f, `${e}-base`))
       const limit = cellRatioLimit(run.config.limits, e, op, bm, parseBase, metric)
       row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), limit, ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
       const he = realErr(h)
