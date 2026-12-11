@@ -56,7 +56,9 @@ function start(name) {
   d.ask = async (req, hooks = {}) => {
     // Valgrind multiplies elapsed time; keep a bounded timeout without calling that an engine hang.
     const deadline = mode === 'callgrind' ? 240000 : 60000
-    const t = setTimeout(() => { d.timedOut = true; p.kill('SIGKILL') }, deadline * Math.max(1, req.reps + (req.warm || 0)))
+    // Counted PHP requests warm once more after resetting their allocator outside the counter.
+    const warm = (req.warm || 0) + (req.measure && name.startsWith('php-') && !req.warm ? 1 : 0)
+    const t = setTimeout(() => { d.timedOut = true; p.kill('SIGKILL') }, deadline * Math.max(1, req.reps + warm))
     const line = () => new Promise(resolve => d.waiters.push(resolve))
     try {
       const first = line()
