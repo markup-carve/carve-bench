@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { cells, orderForWarmup, verdict } from './gate.mjs'
+import { cells, compositeOps, orderForWarmup, verdict } from './gate.mjs'
 
 const config = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'config.json'), 'utf8'))
 const sample = (op, file, engine, side, count, ms) => ({
@@ -35,6 +35,42 @@ test('PHP typed parse uses its engine-operation limit for every document size', 
   assert.equal(v.rows.find(r => r.file === 'prose-2k.crv').php.limit, 1.6)
   assert.equal(v.rows.find(r => r.file === 'table-128k.crv').php.limit, 1.6)
   assert.equal(v.rows.find(r => r.op === 'render').php.limit, 1.1)
+})
+
+test('PHP source render and extension cells use their measured parse and render shares', () => {
+  const items = ['render', 'ext'].flatMap(op => [
+    sample(op, 'prose-8k.crv', 'php', 'base', 10e6, 2),
+    sample(op, 'prose-8k.crv', 'php', 'head', 13.5e6, 2),
+    sample(op, 'table-32k.crv', 'php', 'base', 20e6, 2),
+    sample(op, 'table-32k.crv', 'php', 'head', 25.5e6, 2),
+  ])
+  items.push(sample('parse', 'prose-8k.crv', 'php', 'base', 5e6, 2))
+  items.push(sample('parse', 'table-32k.crv', 'php', 'base', 4e6, 2))
+  const v = verdict(make(...items))
+  assert.deepEqual(v.failures.map(f => [f.op, f.doc]), [['render', 'table-32k'], ['ext', 'table-32k']])
+  for (const op of ['render', 'ext']) {
+    assert.equal(v.rows.find(r => r.op === op && r.file === 'prose-8k.crv').php.limit, 1.35)
+    assert.equal(v.rows.find(r => r.op === op && r.file === 'table-32k.crv').php.limit, 1.2)
+  }
+})
+
+test('composite cells collect parse in a render-only PHP run without changing other engines', () => {
+  assert.deepEqual(compositeOps(['render', 'ext'], config.limits, ['php']), ['render', 'ext', 'parse'])
+  assert.deepEqual(compositeOps(['render', 'ext'], config.limits, ['js']), ['render', 'ext'])
+  assert.deepEqual(compositeOps(['fmt'], config.limits, ['php']), ['fmt'])
+})
+
+test('missing or invalid parse counts keep the ordinary limit', () => {
+  const v = verdict(make(
+    sample('parse', 'prose-8k.crv', 'php', 'base', 12e6, 2),
+    sample('render', 'prose-8k.crv', 'php', 'base', 10e6, 2),
+    sample('render', 'prose-8k.crv', 'php', 'head', 12e6, 2),
+    sample('ext', 'table-32k.crv', 'php', 'base', 10e6, 2),
+    sample('ext', 'table-32k.crv', 'php', 'head', 12e6, 2),
+  ))
+  assert.deepEqual(v.failures.map(f => f.op), ['render', 'ext'])
+  assert.equal(v.rows.find(r => r.op === 'render').php.limit, 1.1)
+  assert.equal(v.rows.find(r => r.op === 'ext').php.limit, 1.1)
 })
 
 test('elapsed time cannot fail an instruction-count cell', () => {

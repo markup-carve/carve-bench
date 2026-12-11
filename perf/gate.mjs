@@ -19,6 +19,22 @@ export const DEFAULT_DOCS = { diff: ['prose', 'conformance'] }
 
 export const ratioLimit = (limits, engine, op) => limits.ratioByEngineOperation?.[engine]?.[op] ?? limits.ratio
 
+export const compositeOps = (ops, limits, engines) => {
+  if (!ops || !ops.some(op => op === 'render' || op === 'ext')) return ops
+  return engines.some(engine => ratioLimit(limits, engine, 'parse') !== limits.ratio)
+    ? [...new Set([...ops, 'parse'])] : ops
+}
+
+// A source render includes parsing. Charge its measured release parse share at the parse limit
+// and the remaining render share at the ordinary operation limit.
+export function cellRatioLimit(limits, engine, op, baseline, parseBaseline, metric) {
+  const normal = ratioLimit(limits, engine, op)
+  if (metric !== 'instructions' || !['render', 'ext'].includes(op)) return normal
+  const parseLimit = ratioLimit(limits, engine, 'parse')
+  if (parseLimit === limits.ratio || !(parseBaseline > 0) || !(baseline > parseBaseline)) return normal
+  return (parseLimit * parseBaseline + normal * (baseline - parseBaseline)) / baseline
+}
+
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.
 export function cells(files, { ops = OPS, docs } = {}) {
   const out = []
@@ -73,7 +89,8 @@ export function verdict(run) {
       const paired = metric === 'instructions' && hm !== undefined && bm !== undefined && h.instructions.length === b.instructions.length
         ? med(h.instructions.map((count, i) => count / b.instructions[i]))
         : undefined
-      const limit = ratioLimit(run.config.limits, e, op)
+      const parseBase = value(cell('parse', f, `${e}-base`))
+      const limit = cellRatioLimit(run.config.limits, e, op, bm, parseBase, metric)
       row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), limit, ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
       const he = realErr(h)
       if (he) {
