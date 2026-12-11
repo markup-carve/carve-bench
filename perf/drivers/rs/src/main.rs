@@ -6,7 +6,8 @@
 // over strings; `head-render-diff` / `base-render-diff` add the diff op where the crate has `render_diff`;
 // `head-split-options` / `base-split-options` select `ParseOptions` and `RenderOptions` (carve-rs after
 // 0.2.0) over the single `Options`; `head-include-answer` / `base-include-answer` select `IncludeAnswer`
-// over a `(bytes, id)` tuple as the include resolver's answer.
+// over a `(bytes, id)` tuple as the include resolver's answer;
+// `head-typed-standard` / `base-typed-standard` select typed standard extension names.
 // JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
 use std::collections::HashMap;
 use std::ffi::{c_void, CString};
@@ -47,7 +48,7 @@ const STANDARD: [&str; 11] = ["carve.cite", "carve.codeGroup", "carve.details", 
     "carve.tabs", "carve.wiki"];
 
 macro_rules! ops_02 {
-    ($c:ident, $opts:ident, $read:expr, $rules:expr, $fmt:ident, $on:expr) => {{
+    ($c:ident, $opts:ident, $read:expr, $rules:expr, $fmt:ident, $on:expr, $standard:expr) => {{
         use $c::api;
         let mut ops: HashMap<&'static str, Op> = HashMap::new();
         let o = <$opts::Parse>::default();
@@ -56,7 +57,7 @@ macro_rules! ops_02 {
         ops.insert("render", Box::new(move |s| api::render(s, &o).map(drop).map_err(|e| format!("{e:?}"))));
         let mut host = api::Carve::new();
         for n in STANDARD {
-            if let Err(e) = host.enable_standard(n, n != "carve.cite") {
+            if let Err(e) = host.enable_standard($standard(n), n != "carve.cite") {
                 eprintln!("enable {n}: {e:?}");
             }
         }
@@ -175,6 +176,26 @@ fn head_on() -> head::api::RuleSetting {
     head::api::RuleSetting::On
 }
 
+#[cfg(all(feature = "head-driver", feature = "head-typed-standard"))]
+fn head_standard(name: &str) -> head::api::StandardExtension {
+    name.parse().unwrap_or_else(|e| panic!("unknown standard extension {name}: {e:?}"))
+}
+
+#[cfg(all(feature = "head-driver", not(feature = "head-typed-standard")))]
+fn head_standard(name: &str) -> &str {
+    name
+}
+
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-typed-standard"))]
+fn base_standard(name: &str) -> base::api::StandardExtension {
+    name.parse().unwrap_or_else(|e| panic!("unknown standard extension {name}: {e:?}"))
+}
+
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), not(feature = "base-typed-standard")))]
+fn base_standard(name: &str) -> &str {
+    name
+}
+
 #[cfg(all(feature = "head-driver", not(feature = "head-rule-setting")))]
 fn head_on() -> String {
     "on".into()
@@ -204,22 +225,22 @@ fn base_ops(_read: Reader, _rules: &serde_json::Value) -> HashMap<&'static str, 
 
 #[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-format-options"))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(base, base_opts, read, rules, FormatOptions, base_on())
+    ops_02!(base, base_opts, read, rules, FormatOptions, base_on(), base_standard)
 }
 
 #[cfg(all(feature = "base-driver", not(feature = "base-api-01"), not(feature = "base-format-options")))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(base, base_opts, read, rules, WriteOptions, base_on())
+    ops_02!(base, base_opts, read, rules, WriteOptions, base_on(), base_standard)
 }
 
 #[cfg(all(feature = "head-driver", feature = "head-format-options"))]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(head, head_opts, read, rules, FormatOptions, head_on())
+    ops_02!(head, head_opts, read, rules, FormatOptions, head_on(), head_standard)
 }
 
 #[cfg(all(feature = "head-driver", not(feature = "head-format-options")))]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(head, head_opts, read, rules, WriteOptions, head_on())
+    ops_02!(head, head_opts, read, rules, WriteOptions, head_on(), head_standard)
 }
 
 fn wait_mark<R: BufRead>(lines: &mut std::io::Lines<R>, mark: &str) {
