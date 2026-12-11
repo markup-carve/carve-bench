@@ -19,6 +19,21 @@ export const DEFAULT_DOCS = { diff: ['prose', 'conformance'] }
 
 export const ratioLimit = (limits, engine, op) => limits.ratioByEngineOperation?.[engine]?.[op] ?? limits.ratio
 
+export const compositeOps = (ops, limits, engines) => {
+  if (!ops || !ops.some(op => op === 'render' || op === 'ext')) return ops
+  return engines.some(engine => ratioLimit(limits, engine, 'parse') !== limits.ratio)
+    ? [...new Set([...ops, 'parse'])] : ops
+}
+
+// Weight the ruled parse and render limits by their measured release instruction counts.
+export function cellRatioLimit(limits, engine, op, baseline, parseBaseline, metric) {
+  const normal = ratioLimit(limits, engine, op)
+  if (metric !== 'instructions' || !['render', 'ext'].includes(op)) return normal
+  const parseLimit = ratioLimit(limits, engine, 'parse')
+  if (parseLimit === limits.ratio || !(parseBaseline > 0) || !(baseline > 0)) return normal
+  return (parseLimit * parseBaseline + normal * baseline) / (parseBaseline + baseline)
+}
+
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.
 export function cells(files, { ops = OPS, docs } = {}) {
   const out = []
@@ -60,7 +75,7 @@ export function verdict(run) {
   const realErr = c => c && c.err && c.err !== 'unsupported' ? c.err : undefined
   const crash = e => /^(panic|timeout|driver died)$/.test(e)
   const doc = f => f.replace(/\.crv$/, '').replace(/^real-/, '')
-  const keys = [...new Set(Object.values(run.cells).map(c => `${c.op}|${c.file}`))]
+  const keys = [...new Set(Object.values(run.cells).filter(c => !run.supplementalOps?.includes(c.op)).map(c => `${c.op}|${c.file}`))]
   keys.sort((a, b) => { const [oa, fa] = a.split('|'), [ob, fb] = b.split('|'); return OPS.indexOf(oa) - OPS.indexOf(ob) || fa.localeCompare(fb, 'en', { numeric: true }) })
   const failures = [], notes = [], rows = []
   let compared = 0
@@ -73,7 +88,8 @@ export function verdict(run) {
       const paired = metric === 'instructions' && hm !== undefined && bm !== undefined && h.instructions.length === b.instructions.length
         ? med(h.instructions.map((count, i) => count / b.instructions[i]))
         : undefined
-      const limit = ratioLimit(run.config.limits, e, op)
+      const parseBase = value(run.parseShares?.[`${op}|${f}|${e}`] ?? cell('parse', f, `${e}-base`))
+      const limit = cellRatioLimit(run.config.limits, e, op, bm, parseBase, metric)
       row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), limit, ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
       const he = realErr(h)
       if (he) {

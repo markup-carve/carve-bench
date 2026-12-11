@@ -27,6 +27,45 @@ test('merge rejects duplicate cells and mismatched engine refs', () => {
   assert.throws(() => mergeRuns([shard('parse', 100, 100), other]), /different js head/)
 })
 
+test('merge discards duplicate supplemental parse cells from render shards', () => {
+  const parse = shard('parse', 150, 100)
+  const render = shard('render', 125, 100)
+  render.cells['parse|render-8k.crv|js-base'] = { ...cell('parse', 'base', 40), file: 'render-8k.crv' }
+  render.supplementalOps = ['parse']
+  const otherRender = shard('ext', 130, 100)
+  otherRender.cells['parse|render-8k.crv|js-base'] = render.cells['parse|render-8k.crv|js-base']
+  otherRender.supplementalOps = ['parse']
+  const merged = mergeRuns([parse, render, otherRender])
+  assert.equal(Object.keys(merged.cells).length, 6)
+  assert.deepEqual(merged.supplementalOps, [])
+})
+
+test('a merged render limit uses its own shard parse count when counters differ', () => {
+  const phpConfig = { limits: { ratio: 1.1, ratioByEngineOperation: { php: { parse: 1.6 } }, exponent: 1.2, minMs: 0.5 } }
+  const parse = shard('parse', 750, 500)
+  const render = shard('render', 125, 100)
+  for (const run of [parse, render]) {
+    run.config = phpConfig
+    run.setup = { baseline: setup.baseline, head: { php: { commit: 'abc' } } }
+  }
+  parse.counter = 'callgrind'
+  render.counter = 'perf'
+  parse.cells = Object.fromEntries(['head', 'base'].map(side => [`parse|prose-8k.crv|php-${side}`, {
+    op: 'parse', file: 'prose-8k.crv', engine: `php-${side}`, instructions: [500, 500], ns: [1e6, 1e6],
+  }]))
+  render.cells = Object.fromEntries(['head', 'base'].map(side => [`render|prose-8k.crv|php-${side}`, {
+    op: 'render', file: 'prose-8k.crv', engine: `php-${side}`, instructions: [side === 'head' ? 125 : 100, side === 'head' ? 125 : 100], ns: [1e6, 1e6],
+  }]))
+  render.cells['parse|prose-8k.crv|php-base'] = {
+    op: 'parse', file: 'prose-8k.crv', engine: 'php-base', instructions: [50, 50], ns: [1e6, 1e6],
+  }
+  render.supplementalOps = ['parse']
+  const merged = mergeRuns([parse, render])
+  const result = verdict(merged)
+  assert.ok(Math.abs(result.rows.find(row => row.op === 'render').php.limit - 1.2666666666666666) < 1e-12)
+  assert.equal(result.pass, true)
+})
+
 test('a partial set of operation shards cannot become a full verdict', () => {
   const run = mergeRuns([shard('parse', 100, 100), shard('lint', 100, 100)])
   run.files = ['parse-8k.crv', 'lint-8k.crv']

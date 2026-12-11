@@ -7,7 +7,7 @@ import { cells as select, ENG } from './gate.mjs'
 export function mergeRuns(runs) {
   if (!runs.length) throw new Error('no perf shards')
   const first = runs[0]
-  const cells = {}, growthRemeasure = {}
+  const cells = {}, parseShares = {}, growthRemeasure = {}
   for (const [index, run] of runs.entries()) {
     if (!run.ended || run.metric !== 'instructions') throw new Error(`shard ${index} is incomplete`)
     if (JSON.stringify(run.config) !== JSON.stringify(first.config) || JSON.stringify(run.setup.baseline) !== JSON.stringify(first.setup.baseline))
@@ -17,8 +17,13 @@ export function mergeRuns(runs) {
       if (run.setup.head[engine]?.commit !== first.setup.head[engine].commit) throw new Error(`shard ${index} uses a different ${engine} head`)
     }
     for (const [key, cell] of Object.entries(run.cells)) {
+      if (run.supplementalOps?.includes(cell.op)) continue
       if (key in cells) throw new Error(`duplicate perf cell ${key}`)
       cells[key] = cell
+      if ((cell.op === 'render' || cell.op === 'ext') && cell.engine.endsWith('-base')) {
+        const parse = run.cells[`parse|${cell.file}|${cell.engine}`]
+        if (parse) parseShares[`${cell.op}|${cell.file}|${cell.engine.slice(0, -5)}`] = parse
+      }
     }
     for (const [key, retry] of Object.entries(run.growthRemeasure || {})) {
       if (key in growthRemeasure) throw new Error(`duplicate growth retry ${key}`)
@@ -33,6 +38,8 @@ export function mergeRuns(runs) {
     rounds: [...new Set(runs.map(r => r.rounds))].join(', '),
     shards: runs.map(r => ({ counter: r.counter, rounds: r.rounds, host: r.host, cells: Object.keys(r.cells).length })),
     cells,
+    parseShares,
+    supplementalOps: [],
     growthRemeasure,
   }
 }

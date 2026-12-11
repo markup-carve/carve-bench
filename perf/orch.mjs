@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
-import { cells as select, orderForWarmup, verdict } from './gate.mjs'
+import { cells as select, compositeOps, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
@@ -79,9 +79,11 @@ function start(name) {
 const drivers = {}
 for (const n of Object.keys(ENGINES)) drivers[n] = start(n)
 const files = fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)).sort()
-const cells = orderForWarmup(select(files, { ops: list('ops'), docs: list('docs') }))
+const requestedOps = list('ops')
+const measuredOps = compositeOps(requestedOps, config.limits, Object.keys(setup.head))
+const cells = orderForWarmup(select(files, { ops: measuredOps, docs: list('docs') }))
 if (!cells.length) throw new Error('no cells selected')
-const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), files, load: [os.loadavg()], cells: {} }
+const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), files, load: [os.loadavg()], cells: {}, supplementalOps: measuredOps?.filter(op => !requestedOps?.includes(op)) || [] }
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
