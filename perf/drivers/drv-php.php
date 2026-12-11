@@ -163,6 +163,10 @@ while (($line = fgets(STDIN)) !== false || !feof(STDIN)) {
     }
     try {
         $s = $read($req['file']);
+        // A prior cell can leave cyclic objects and allocator pages behind. Clear both before
+        // this cell's warm-up, outside the instruction counter, on either side of the gate.
+        gc_collect_cycles();
+        gc_mem_caches();
         for ($i = 0; $i < ($req['warm'] ?? 0); $i++) {
             $f($s);
         }
