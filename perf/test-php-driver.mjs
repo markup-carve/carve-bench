@@ -13,8 +13,23 @@ test('PHP driver collects cyclic garbage before the next cell warms up', t => {
   fs.writeFileSync(path.join(dir, 'first.crv'), 'first')
   fs.writeFileSync(path.join(dir, 'second.crv'), 'second')
   const autoload = path.join(dir, 'autoload.php')
+  const counterSource = path.join(dir, 'counter.c')
+  const counter = path.join(dir, 'counter.so')
+  const calls = path.join(dir, 'calls.txt')
+  fs.writeFileSync(counterSource, 'void count_begin(void) {} unsigned long long count_end(void) { return 1; }\n')
+  const compiled = spawnSync('cc', ['-shared', '-fPIC', '-o', counter, counterSource], { encoding: 'utf8' })
+  assert.equal(compiled.status, 0, compiled.stderr)
   fs.writeFileSync(autoload, `<?php
 namespace MarkupCarve\\Carve;
+class FakeFFI {
+    public static function cdef(string $signature, string $library): object {
+        return new class {
+            public function count_begin(): void {}
+            public function count_end(): int { return 1; }
+        };
+    }
+}
+if (!class_exists('FFI')) class_alias(FakeFFI::class, 'FFI');
 class Sentinel {
     public function __destruct() { CarveConverter::$collected = true; }
 }
@@ -23,6 +38,9 @@ class CarveConverter {
     public static function toCarve(string $source): string {
         if ($source === 'second' && !self::$collected) {
             throw new \\RuntimeException('previous cell garbage remains');
+        }
+        if ($source === 'second') {
+            file_put_contents(getenv('CALL_LOG'), "call\\n", FILE_APPEND);
         }
         $cycle = new \\stdClass();
         $cycle->self = $cycle;
@@ -33,10 +51,19 @@ class CarveConverter {
 namespace MarkupCarve\\Carve\\Lint;
 class DocumentLinter {}
 `)
-  const requests = ['first.crv', 'second.crv'].map(file => JSON.stringify({ op: 'fmt', file, warm: 1, reps: 1 })).join('\n') + '\n'
-  const run = spawnSync('php', ['-d', 'zend.enable_gc=1', driver, '0.1', autoload, dir], { input: requests, encoding: 'utf8' })
+  const requests = [
+    JSON.stringify({ op: 'fmt', file: 'first.crv', warm: 1, reps: 1 }),
+    JSON.stringify({ op: 'fmt', file: 'second.crv', warm: 0, reps: 1, measure: true }),
+    'G',
+    'R',
+  ].join('\n') + '\n'
+  const run = spawnSync('php', ['-d', 'zend.enable_gc=1', driver, '0.1', autoload, dir], {
+    input: requests, encoding: 'utf8', env: { ...process.env, PERF_COUNT_SO: counter, CALL_LOG: calls },
+  })
   assert.equal(run.status, 0, run.stderr)
-  const replies = run.stdout.trim().split('\n').map(line => JSON.parse(line))
+  const replies = run.stdout.trim().split('\n').filter(line => !['READY', 'DONE'].includes(line)).map(line => JSON.parse(line))
   assert.equal(replies.length, 2)
   for (const reply of replies) assert.equal(reply.ns?.length, 1, JSON.stringify(reply))
+  assert.equal(replies[1].instructions, 1)
+  assert.equal(fs.readFileSync(calls, 'utf8'), 'call\ncall\n')
 })

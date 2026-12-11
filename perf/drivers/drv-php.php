@@ -167,7 +167,10 @@ while (($line = fgets(STDIN)) !== false || !feof(STDIN)) {
         // this cell's warm-up, outside the instruction counter, on either side of the gate.
         gc_collect_cycles();
         gc_mem_caches();
-        for ($i = 0; $i < ($req['warm'] ?? 0); $i++) {
+        // The orchestrator sends a separate counted request after its warm-up request. That
+        // request also needs a warm call after this reset so its allocator is warm when counted.
+        $warm = max($req['warm'] ?? 0, ($req['measure'] ?? false) ? 1 : 0);
+        for ($i = 0; $i < $warm; $i++) {
             $f($s);
         }
         if (($req['measure'] ?? false) && $native === null) {
