@@ -56,6 +56,8 @@ head-split-options = []
 base-split-options = []
 head-include-answer = []
 base-include-answer = []
+head-typed-standard = []
+base-typed-standard = []
 
 [dependencies]
 ${side} = { package = ${toml(base.rs.crate)}, ${side === 'head' ? `path = ${toml(engines.rs)}` : `version = ${toml('=' + base.rs.version)}`} }
@@ -100,12 +102,13 @@ if (engines.rs) {
   const renderDiff = declares(/pub fn render_diff\b/)
   const splitOptions = declares(/pub struct RenderOptions\b/)
   const includeAnswer = declares(/pub struct IncludeAnswer\b/)
+  const typedStandard = declares(/pub (?:use standard_extension::StandardExtension|enum StandardExtension)\b/)
   const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], { cwd: rsDirs.base, encoding: 'utf8', maxBuffer: 64 << 20 }))
   const basePkg = meta.packages.find(p => p.name === base.rs.crate && p.version === base.rs.version && p.source)
   const baseDir = path.dirname(basePkg.manifest_path)
   const rsFeatures = {
-    head: ['head-driver', formatOptions(engines.rs) && 'head-format-options', ruleSetting(engines.rs) && 'head-rule-setting', renderDiff(engines.rs) && 'head-render-diff', splitOptions(engines.rs) && 'head-split-options', includeAnswer(engines.rs) && 'head-include-answer'],
-    base: ['base-driver', base.api === '0.1' && 'base-api-01', base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options', base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting', base.api !== '0.1' && renderDiff(baseDir) && 'base-render-diff', base.api !== '0.1' && splitOptions(baseDir) && 'base-split-options', base.api !== '0.1' && includeAnswer(baseDir) && 'base-include-answer'],
+    head: ['head-driver', formatOptions(engines.rs) && 'head-format-options', ruleSetting(engines.rs) && 'head-rule-setting', renderDiff(engines.rs) && 'head-render-diff', splitOptions(engines.rs) && 'head-split-options', includeAnswer(engines.rs) && 'head-include-answer', typedStandard(engines.rs) && 'head-typed-standard'],
+    base: ['base-driver', base.api === '0.1' && 'base-api-01', base.api !== '0.1' && formatOptions(baseDir) && 'base-format-options', base.api !== '0.1' && ruleSetting(baseDir) && 'base-rule-setting', base.api !== '0.1' && renderDiff(baseDir) && 'base-render-diff', base.api !== '0.1' && splitOptions(baseDir) && 'base-split-options', base.api !== '0.1' && includeAnswer(baseDir) && 'base-include-answer', base.api !== '0.1' && typedStandard(baseDir) && 'base-typed-standard'],
   }
   for (const [side, rsDir] of Object.entries(rsDirs)) {
     run('cargo', ['build', '--release', '--features', rsFeatures[side].filter(Boolean).join(',')], rsDir)
