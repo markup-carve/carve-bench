@@ -3,7 +3,10 @@
 // selects the 0.1 API for the base; `head-format-options` / `base-format-options` select the
 // `FormatOptions` argument of `Carve::format` (carve-rs after 0.2.0) over `WriteOptions`;
 // `head-rule-setting` / `base-rule-setting` select typed `LintOptions::rules` values (`RuleSetting`)
-// over strings; `head-render-diff` / `base-render-diff` add the diff op where the crate has `render_diff`.
+// over strings; `head-render-diff` / `base-render-diff` add the diff op where the crate has `render_diff`;
+// `head-split-options` / `base-split-options` select `ParseOptions` and `RenderOptions` (carve-rs after
+// 0.2.0) over the single `Options`; `head-include-answer` / `base-include-answer` select `IncludeAnswer`
+// over a `(bytes, id)` tuple as the include resolver's answer.
 // JSON lines {op,file,reps,warm} in, {ns:[...]} or {err} out.
 use std::collections::HashMap;
 use std::ffi::{c_void, CString};
@@ -44,12 +47,12 @@ const STANDARD: [&str; 11] = ["carve.cite", "carve.codeGroup", "carve.details", 
     "carve.tabs", "carve.wiki"];
 
 macro_rules! ops_02 {
-    ($c:ident, $read:expr, $rules:expr, $fmt:ident, $on:expr) => {{
+    ($c:ident, $opts:ident, $read:expr, $rules:expr, $fmt:ident, $on:expr) => {{
         use $c::api;
         let mut ops: HashMap<&'static str, Op> = HashMap::new();
-        let o = api::Options::default();
+        let o = <$opts::Parse>::default();
         ops.insert("parse", Box::new(move |s| api::parse(s, &o).map(drop).map_err(|e| format!("{e:?}"))));
-        let o = api::Options::default();
+        let o = <$opts::Render>::default();
         ops.insert("render", Box::new(move |s| api::render(s, &o).map(drop).map_err(|e| format!("{e:?}"))));
         let mut host = api::Carve::new();
         for n in STANDARD {
@@ -57,7 +60,7 @@ macro_rules! ops_02 {
                 eprintln!("enable {n}: {e:?}");
             }
         }
-        let o = api::Options::default();
+        let o = <$opts::Render>::default();
         ops.insert("ext", Box::new(move |s| host.render(s, &o).map(drop).map_err(|e| format!("{e:?}"))));
         let lo = api::LintOptions::default();
         ops.insert("lint", Box::new(move |s| api::lint(s, &lo).map(drop).map_err(|e| format!("{e:?}"))));
@@ -83,11 +86,11 @@ macro_rules! ops_02 {
         ops.insert("import", Box::new(move |s| api::import_document(s, &io).map(drop).map_err(|e| format!("{e:?}"))));
         let r2: Reader = $read;
         let resolver: api::Resolver = Arc::new(move |req: &api::Request<'_>| {
-            r2(req.path).map(|t| (t.into_bytes(), req.path.to_string())).map_err(|_| api::Cause::NotFound)
+            r2(req.path).map(|t| $opts::answer(t.into_bytes(), req.path.to_string())).map_err(|_| api::Cause::NotFound)
         });
         let mut inc = api::Includes::new(resolver);
         inc.file = Some("entry.crv".into());
-        let mut io2 = api::Options::default();
+        let mut io2 = <$opts::Render>::default();
         io2.includes = Some(inc);
         ops.insert("include", Box::new(move |s| api::render(s, &io2).map(drop).map_err(|e| format!("{e:?}"))));
         ops
@@ -97,17 +100,74 @@ macro_rules! ops_02 {
 // renderDiff of the two halves of a diff/<doc>.crv pair, each parsed in the call (carve-rs after 0.2.0).
 #[allow(unused_macros)]
 macro_rules! diff_op {
-    ($c:ident) => {{
+    ($c:ident, $opts:ident) => {{
         use $c::api;
-        let o = api::Options::default();
+        let po = <$opts::Parse>::default();
+        let ro = <$opts::Render>::default();
         let op: Op = Box::new(move |s| {
             let (before, after) = s.split_once('\0').ok_or("not a diff pair")?;
-            let before = api::parse(before, &o).map_err(|e| format!("{e:?}"))?;
-            let after = api::parse(after, &o).map_err(|e| format!("{e:?}"))?;
-            api::render_diff(&before, &after, &o).map(drop).map_err(|e| format!("{e:?}"))
+            let before = api::parse(before, &po).map_err(|e| format!("{e:?}"))?;
+            let after = api::parse(after, &po).map_err(|e| format!("{e:?}"))?;
+            api::render_diff(&before, &after, &ro).map(drop).map_err(|e| format!("{e:?}"))
         });
         op
     }};
+}
+
+#[cfg(all(feature = "head-driver", feature = "head-split-options"))]
+mod head_opts {
+    pub use super::head_answer::answer;
+    pub type Parse = head::api::ParseOptions;
+    pub type Render = head::api::RenderOptions;
+}
+
+#[cfg(all(feature = "head-driver", not(feature = "head-split-options")))]
+mod head_opts {
+    pub use super::head_answer::answer;
+    pub type Parse = head::api::Options;
+    pub type Render = head::api::Options;
+}
+
+#[cfg(all(feature = "head-driver", feature = "head-include-answer"))]
+mod head_answer {
+    pub fn answer(text: Vec<u8>, id: String) -> head::api::IncludeAnswer {
+        head::api::IncludeAnswer::new(text, id)
+    }
+}
+
+#[cfg(all(feature = "head-driver", not(feature = "head-include-answer")))]
+mod head_answer {
+    pub fn answer(text: Vec<u8>, id: String) -> (Vec<u8>, String) {
+        (text, id)
+    }
+}
+
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-split-options"))]
+mod base_opts {
+    pub use super::base_answer::answer;
+    pub type Parse = base::api::ParseOptions;
+    pub type Render = base::api::RenderOptions;
+}
+
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), not(feature = "base-split-options")))]
+mod base_opts {
+    pub use super::base_answer::answer;
+    pub type Parse = base::api::Options;
+    pub type Render = base::api::Options;
+}
+
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-include-answer"))]
+mod base_answer {
+    pub fn answer(text: Vec<u8>, id: String) -> base::api::IncludeAnswer {
+        base::api::IncludeAnswer::new(text, id)
+    }
+}
+
+#[cfg(all(feature = "base-driver", not(feature = "base-api-01"), not(feature = "base-include-answer")))]
+mod base_answer {
+    pub fn answer(text: Vec<u8>, id: String) -> (Vec<u8>, String) {
+        (text, id)
+    }
 }
 
 #[cfg(all(feature = "head-driver", feature = "head-rule-setting"))]
@@ -144,22 +204,22 @@ fn base_ops(_read: Reader, _rules: &serde_json::Value) -> HashMap<&'static str, 
 
 #[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-format-options"))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(base, read, rules, FormatOptions, base_on())
+    ops_02!(base, base_opts, read, rules, FormatOptions, base_on())
 }
 
 #[cfg(all(feature = "base-driver", not(feature = "base-api-01"), not(feature = "base-format-options")))]
 fn base_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(base, read, rules, WriteOptions, base_on())
+    ops_02!(base, base_opts, read, rules, WriteOptions, base_on())
 }
 
 #[cfg(all(feature = "head-driver", feature = "head-format-options"))]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(head, read, rules, FormatOptions, head_on())
+    ops_02!(head, head_opts, read, rules, FormatOptions, head_on())
 }
 
 #[cfg(all(feature = "head-driver", not(feature = "head-format-options")))]
 fn head_ops(read: Reader, rules: &serde_json::Value) -> HashMap<&'static str, Op> {
-    ops_02!(head, read, rules, WriteOptions, head_on())
+    ops_02!(head, head_opts, read, rules, WriteOptions, head_on())
 }
 
 fn wait_mark<R: BufRead>(lines: &mut std::io::Lines<R>, mark: &str) {
@@ -194,11 +254,11 @@ fn main() {
     let mut ops = { assert_eq!(which, "base"); base_ops(read.clone(), &rules) };
     #[cfg(all(feature = "head-driver", feature = "head-render-diff"))]
     if which == "head" {
-        ops.insert("diff", diff_op!(head));
+        ops.insert("diff", diff_op!(head, head_opts));
     }
     #[cfg(all(feature = "base-driver", not(feature = "base-api-01"), feature = "base-render-diff"))]
     if which == "base" {
-        ops.insert("diff", diff_op!(base));
+        ops.insert("diff", diff_op!(base, base_opts));
     }
     let native = NativeCounter::open();
     let stdin = std::io::stdin();
