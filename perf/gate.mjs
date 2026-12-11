@@ -25,14 +25,13 @@ export const compositeOps = (ops, limits, engines) => {
     ? [...new Set([...ops, 'parse'])] : ops
 }
 
-// A source render includes parsing. Charge its measured release parse share at the parse limit
-// and the remaining render share at the ordinary operation limit.
+// Weight the ruled parse and render limits by their measured release instruction counts.
 export function cellRatioLimit(limits, engine, op, baseline, parseBaseline, metric) {
   const normal = ratioLimit(limits, engine, op)
   if (metric !== 'instructions' || !['render', 'ext'].includes(op)) return normal
   const parseLimit = ratioLimit(limits, engine, 'parse')
-  if (parseLimit === limits.ratio || !(parseBaseline > 0) || !(baseline > parseBaseline)) return normal
-  return (parseLimit * parseBaseline + normal * (baseline - parseBaseline)) / baseline
+  if (parseLimit === limits.ratio || !(parseBaseline > 0) || !(baseline > 0)) return normal
+  return (parseLimit * parseBaseline + normal * baseline) / (parseBaseline + baseline)
 }
 
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.

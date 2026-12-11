@@ -29,7 +29,7 @@ test('merge rejects duplicate cells and mismatched engine refs', () => {
 
 test('merge discards duplicate supplemental parse cells from render shards', () => {
   const parse = shard('parse', 150, 100)
-  const render = shard('render', 130, 100)
+  const render = shard('render', 125, 100)
   render.cells['parse|render-8k.crv|js-base'] = { ...cell('parse', 'base', 40), file: 'render-8k.crv' }
   render.supplementalOps = ['parse']
   const otherRender = shard('ext', 130, 100)
@@ -43,7 +43,7 @@ test('merge discards duplicate supplemental parse cells from render shards', () 
 test('a merged render limit uses its own shard parse count when counters differ', () => {
   const phpConfig = { limits: { ratio: 1.1, ratioByEngineOperation: { php: { parse: 1.6 } }, exponent: 1.2, minMs: 0.5 } }
   const parse = shard('parse', 750, 500)
-  const render = shard('render', 130, 100)
+  const render = shard('render', 125, 100)
   for (const run of [parse, render]) {
     run.config = phpConfig
     run.setup = { baseline: setup.baseline, head: { php: { commit: 'abc' } } }
@@ -54,7 +54,7 @@ test('a merged render limit uses its own shard parse count when counters differ'
     op: 'parse', file: 'prose-8k.crv', engine: `php-${side}`, instructions: [500, 500], ns: [1e6, 1e6],
   }]))
   render.cells = Object.fromEntries(['head', 'base'].map(side => [`render|prose-8k.crv|php-${side}`, {
-    op: 'render', file: 'prose-8k.crv', engine: `php-${side}`, instructions: [side === 'head' ? 130 : 100, side === 'head' ? 130 : 100], ns: [1e6, 1e6],
+    op: 'render', file: 'prose-8k.crv', engine: `php-${side}`, instructions: [side === 'head' ? 125 : 100, side === 'head' ? 125 : 100], ns: [1e6, 1e6],
   }]))
   render.cells['parse|prose-8k.crv|php-base'] = {
     op: 'parse', file: 'prose-8k.crv', engine: 'php-base', instructions: [50, 50], ns: [1e6, 1e6],
@@ -62,7 +62,7 @@ test('a merged render limit uses its own shard parse count when counters differ'
   render.supplementalOps = ['parse']
   const merged = mergeRuns([parse, render])
   const result = verdict(merged)
-  assert.equal(result.rows.find(row => row.op === 'render').php.limit, 1.35)
+  assert.ok(Math.abs(result.rows.find(row => row.op === 'render').php.limit - 1.2666666666666666) < 1e-12)
   assert.equal(result.pass, true)
 })
 

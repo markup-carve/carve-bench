@@ -40,17 +40,17 @@ test('PHP typed parse uses its engine-operation limit for every document size', 
 test('PHP source render and extension cells use their measured parse and render shares', () => {
   const items = ['render', 'ext'].flatMap(op => [
     sample(op, 'prose-8k.crv', 'php', 'base', 10e6, 2),
-    sample(op, 'prose-8k.crv', 'php', 'head', 13.5e6, 2),
+    sample(op, 'prose-8k.crv', 'php', 'head', 12.5e6, 2),
     sample(op, 'table-32k.crv', 'php', 'base', 20e6, 2),
-    sample(op, 'table-32k.crv', 'php', 'head', 25.5e6, 2),
+    sample(op, 'table-32k.crv', 'php', 'head', 24e6, 2),
   ])
   items.push(sample('parse', 'prose-8k.crv', 'php', 'base', 5e6, 2))
   items.push(sample('parse', 'table-32k.crv', 'php', 'base', 4e6, 2))
   const v = verdict(make(...items))
   assert.deepEqual(v.failures.map(f => [f.op, f.doc]), [['render', 'table-32k'], ['ext', 'table-32k']])
   for (const op of ['render', 'ext']) {
-    assert.equal(v.rows.find(r => r.op === op && r.file === 'prose-8k.crv').php.limit, 1.35)
-    assert.equal(v.rows.find(r => r.op === op && r.file === 'table-32k.crv').php.limit, 1.2)
+    assert.ok(Math.abs(v.rows.find(r => r.op === op && r.file === 'prose-8k.crv').php.limit - 19 / 15) < 1e-12)
+    assert.ok(Math.abs(v.rows.find(r => r.op === op && r.file === 'table-32k.crv').php.limit - 28.4 / 24) < 1e-12)
   }
 })
 
@@ -65,18 +65,18 @@ test('a render-only verdict uses parse counts without gating parse', () => {
     sample('parse', 'prose-8k.crv', 'php', 'base', 5e6, 2),
     sample('parse', 'prose-8k.crv', 'php', 'head', 8.5e6, 2),
     sample('render', 'prose-8k.crv', 'php', 'base', 10e6, 2),
-    sample('render', 'prose-8k.crv', 'php', 'head', 13e6, 2),
+    sample('render', 'prose-8k.crv', 'php', 'head', 12.5e6, 2),
   )
   run.supplementalOps = ['parse']
   const v = verdict(run)
   assert.equal(v.pass, true)
   assert.deepEqual(v.rows.map(row => row.op), ['render'])
-  assert.equal(v.rows[0].php.limit, 1.35)
+  assert.ok(Math.abs(v.rows[0].php.limit - 19 / 15) < 1e-12)
 })
 
 test('missing or invalid parse counts keep the ordinary limit', () => {
   const v = verdict(make(
-    sample('parse', 'prose-8k.crv', 'php', 'base', 12e6, 2),
+    sample('parse', 'prose-8k.crv', 'php', 'base', 0, 2),
     sample('render', 'prose-8k.crv', 'php', 'base', 10e6, 2),
     sample('render', 'prose-8k.crv', 'php', 'head', 12e6, 2),
     sample('ext', 'table-32k.crv', 'php', 'base', 10e6, 2),
