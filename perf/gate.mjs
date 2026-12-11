@@ -76,7 +76,7 @@ export function verdict(run) {
   const realErr = c => c && c.err && c.err !== 'unsupported' ? c.err : undefined
   const crash = e => /^(panic|timeout|driver died)$/.test(e)
   const doc = f => f.replace(/\.crv$/, '').replace(/^real-/, '')
-  const keys = [...new Set(Object.values(run.cells).map(c => `${c.op}|${c.file}`))]
+  const keys = [...new Set(Object.values(run.cells).filter(c => !run.supplementalOps?.includes(c.op)).map(c => `${c.op}|${c.file}`))]
   keys.sort((a, b) => { const [oa, fa] = a.split('|'), [ob, fb] = b.split('|'); return OPS.indexOf(oa) - OPS.indexOf(ob) || fa.localeCompare(fb, 'en', { numeric: true }) })
   const failures = [], notes = [], rows = []
   let compared = 0

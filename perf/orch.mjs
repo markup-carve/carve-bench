@@ -79,9 +79,11 @@ function start(name) {
 const drivers = {}
 for (const n of Object.keys(ENGINES)) drivers[n] = start(n)
 const files = fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)).sort()
-const cells = orderForWarmup(select(files, { ops: compositeOps(list('ops'), config.limits, Object.keys(setup.head)), docs: list('docs') }))
+const requestedOps = list('ops')
+const measuredOps = compositeOps(requestedOps, config.limits, Object.keys(setup.head))
+const cells = orderForWarmup(select(files, { ops: measuredOps, docs: list('docs') }))
 if (!cells.length) throw new Error('no cells selected')
-const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), files, load: [os.loadavg()], cells: {} }
+const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), files, load: [os.loadavg()], cells: {}, supplementalOps: measuredOps?.filter(op => !requestedOps?.includes(op)) || [] }
 const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }

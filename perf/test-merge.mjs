@@ -27,6 +27,19 @@ test('merge rejects duplicate cells and mismatched engine refs', () => {
   assert.throws(() => mergeRuns([shard('parse', 100, 100), other]), /different js head/)
 })
 
+test('merge discards duplicate supplemental parse cells from render shards', () => {
+  const parse = shard('parse', 150, 100)
+  const render = shard('render', 130, 100)
+  render.cells['parse|render-8k.crv|js-base'] = { ...cell('parse', 'base', 40), file: 'render-8k.crv' }
+  render.supplementalOps = ['parse']
+  const otherRender = shard('ext', 130, 100)
+  otherRender.cells['parse|render-8k.crv|js-base'] = render.cells['parse|render-8k.crv|js-base']
+  otherRender.supplementalOps = ['parse']
+  const merged = mergeRuns([parse, render, otherRender])
+  assert.equal(Object.keys(merged.cells).length, 6)
+  assert.deepEqual(merged.supplementalOps, [])
+})
+
 test('a partial set of operation shards cannot become a full verdict', () => {
   const run = mergeRuns([shard('parse', 100, 100), shard('lint', 100, 100)])
   run.files = ['parse-8k.crv', 'lint-8k.crv']

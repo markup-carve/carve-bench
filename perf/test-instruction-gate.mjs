@@ -60,6 +60,20 @@ test('composite cells collect parse in a render-only PHP run without changing ot
   assert.deepEqual(compositeOps(['fmt'], config.limits, ['php']), ['fmt'])
 })
 
+test('a render-only verdict uses parse counts without gating parse', () => {
+  const run = make(
+    sample('parse', 'prose-8k.crv', 'php', 'base', 5e6, 2),
+    sample('parse', 'prose-8k.crv', 'php', 'head', 8.5e6, 2),
+    sample('render', 'prose-8k.crv', 'php', 'base', 10e6, 2),
+    sample('render', 'prose-8k.crv', 'php', 'head', 13e6, 2),
+  )
+  run.supplementalOps = ['parse']
+  const v = verdict(run)
+  assert.equal(v.pass, true)
+  assert.deepEqual(v.rows.map(row => row.op), ['render'])
+  assert.equal(v.rows[0].php.limit, 1.35)
+})
+
 test('missing or invalid parse counts keep the ordinary limit', () => {
   const v = verdict(make(
     sample('parse', 'prose-8k.crv', 'php', 'base', 12e6, 2),

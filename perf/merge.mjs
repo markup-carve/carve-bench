@@ -17,6 +17,7 @@ export function mergeRuns(runs) {
       if (run.setup.head[engine]?.commit !== first.setup.head[engine].commit) throw new Error(`shard ${index} uses a different ${engine} head`)
     }
     for (const [key, cell] of Object.entries(run.cells)) {
+      if (run.supplementalOps?.includes(cell.op)) continue
       if (key in cells) throw new Error(`duplicate perf cell ${key}`)
       cells[key] = cell
     }
@@ -33,6 +34,7 @@ export function mergeRuns(runs) {
     rounds: [...new Set(runs.map(r => r.rounds))].join(', '),
     shards: runs.map(r => ({ counter: r.counter, rounds: r.rounds, host: r.host, cells: Object.keys(r.cells).length })),
     cells,
+    supplementalOps: [],
     growthRemeasure,
   }
 }
