@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cells as select, ENG } from './gate.mjs'
 
-export function mergeRuns(runs) {
+export function mergeRuns(runs, sources = []) {
   if (!runs.length) throw new Error('no perf shards')
   const first = runs[0]
   const cells = {}, parseShares = {}, growthRemeasure = {}
@@ -19,10 +19,10 @@ export function mergeRuns(runs) {
     for (const [key, cell] of Object.entries(run.cells)) {
       if (run.supplementalOps?.includes(cell.op)) continue
       if (key in cells) throw new Error(`duplicate perf cell ${key}`)
-      cells[key] = cell
+      cells[key] = { ...cell, counter: run.counter, shard: sources[index] ?? `shard-${index + 1}` }
       if ((cell.op === 'render' || cell.op === 'ext') && cell.engine.endsWith('-base')) {
         const parse = run.cells[`parse|${cell.file}|${cell.engine}`]
-        if (parse) parseShares[`${cell.op}|${cell.file}|${cell.engine.slice(0, -5)}`] = parse
+        if (parse) parseShares[`${cell.op}|${cell.file}|${cell.engine.slice(0, -5)}`] = { ...parse, counter: run.counter, shard: sources[index] ?? `shard-${index + 1}` }
       }
     }
     for (const [key, retry] of Object.entries(run.growthRemeasure || {})) {
@@ -36,7 +36,7 @@ export function mergeRuns(runs) {
     ended: runs.map(r => r.ended).sort().at(-1),
     counter: [...new Set(runs.map(r => r.counter))].join('+'),
     rounds: [...new Set(runs.map(r => r.rounds))].join(', '),
-    shards: runs.map(r => ({ counter: r.counter, rounds: r.rounds, host: r.host, cells: Object.keys(r.cells).length })),
+    shards: runs.map((r, index) => ({ name: sources[index] ?? `shard-${index + 1}`, counter: r.counter, rounds: r.rounds, host: r.host, cells: Object.keys(r.cells).length })),
     cells,
     parseShares,
     supplementalOps: [],
@@ -55,7 +55,7 @@ export function assertFull(run) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [out, ...files] = process.argv.slice(2)
   if (!out || !files.length) throw new Error('usage: merge.mjs <out.json> <shard.json files>')
-  const run = mergeRuns(files.map(file => JSON.parse(fs.readFileSync(file, 'utf8'))))
+  const run = mergeRuns(files.map(file => JSON.parse(fs.readFileSync(file, 'utf8'))), files.map(file => path.basename(path.dirname(file))))
   assertFull(run)
   fs.writeFileSync(out, JSON.stringify(run) + '\n')
 }

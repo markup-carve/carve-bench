@@ -18,6 +18,22 @@ test('one merged verdict catches a regression in only one shard', () => {
   assert.equal(Object.keys(run.cells).length, 4)
   assert.deepEqual(result.failures.map(f => [f.engine, f.op]), [['js', 'lint']])
   assert.equal(run.shards.length, 2)
+  assert.equal(run.cells['lint|lint-8k.crv|js-head'].counter, 'callgrind')
+})
+
+test('a mixed-counter head and baseline pair is rejected', () => {
+  const run = mergeRuns([shard('parse', 100, 100)])
+  run.cells['parse|parse-8k.crv|js-base'].counter = 'perf'
+  assert.throws(() => verdict(run), /unlike instruction counters/)
+})
+
+test('a mixed-counter growth pair is rejected', () => {
+  const small = shard('parse', 100, 100)
+  const large = shard('parse', 100, 100)
+  small.cells = Object.fromEntries(Object.entries(small.cells).map(([key, value]) => [key.replace('-8k.', '-32k.'), { ...value, file: 'parse-32k.crv' }]))
+  large.cells = Object.fromEntries(Object.entries(large.cells).map(([key, value]) => [key.replace('-8k.', '-128k.'), { ...value, file: 'parse-128k.crv' }]))
+  large.counter = 'perf'
+  assert.throws(() => verdict(mergeRuns([small, large])), /unlike instruction counters/)
 })
 
 test('merge rejects duplicate cells and mismatched engine refs', () => {

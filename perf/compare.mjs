@@ -21,6 +21,11 @@ L.push(`# Perf gate: ${pass ? 'PASS' : 'FAIL'} on ${ref}`, '')
 L.push(`Head: ${heads}. Baseline ${S.baseline.label}: carve-js ${S.baseline.js}, carve-php ${S.baseline.php}, carve-rs ${S.baseline.rs}.`, '')
 const where = run.shards ? `${run.shards.length} parallel runners; each shard records its own load` : `${run.host.cpus} CPUs (${run.host.model}), load at round ends ${run.load.map(l => l[0].toFixed(1)).join(', ')}`
 L.push(`Run ${run.started} to ${run.ended || '(unfinished)'}, ${run.rounds} rounds, ${where}. Gate metric: ${measure}${counted ? ` (${run.counter})` : ''}.`, '')
+if (run.shards?.length) {
+  L.push('| shard | counter | cells |', '|---|---|---:|')
+  for (const shard of run.shards) L.push(`| ${shard.name || '(unnamed)'} | ${shard.counter} | ${shard.cells} |`)
+  L.push('')
+}
 L.push(`Limits: ${counted ? 'median of paired head/base round ratios' : 'head/base median'} at most ${RATIO}x by default, with per-cell overrides shown below; 32 to 128 KB growth exponent (both trimmed and fastest-call estimates) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. ${counted ? 'Every cell, including 2 KB, is gated by instructions.' : `2 KB cells under ${MIN} ms do not gate.`} Elapsed time is informational only.`, '')
 L.push(pass ? `${compared} head/base cells and ${growth.length} growth pairs within limits.` : `${failures.length} failures (${compared} head/base cells, ${growth.length} growth pairs checked).`, '')
 const remeasured = growth.filter(g => g.remeasure)
@@ -34,11 +39,11 @@ if (remeasured.length) {
   L.push('')
 }
 if (!pass) {
-  L.push(`| check | engine | op | document | head ${unit} | base ${unit} | value | limit |`, '|---|---|---|---|---:|---:|---:|---:|')
+  L.push(`| check | engine | op | document | head ${unit} | base ${unit} | value | limit | counter |`, '|---|---|---|---|---:|---:|---:|---:|---|')
   for (const x of failures) {
-    if (x.check === 'error') L.push(`| error | ${x.engine} | ${x.op} | ${x.doc} | - | - | ${x.detail.replace(/\|/g, '\\|').slice(0, 120)} | - |`)
-    else if (x.check === 'growth') L.push(`| growth | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} (128k) | ${fmt(x.base)} (32k) | trimmed exp ${x.value.toFixed(2)}, fastest exp ${x.fastExp.toFixed(2)}${x.baseExp === undefined ? '' : `, base ${x.baseExp.toFixed(2)}/${x.fastBaseExp.toFixed(2)}`} | ${EXP} |`)
-    else L.push(`| ratio | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} | ${fmt(x.base)} | ${x.value.toFixed(2)}x | ${x.limit}x |`)
+    if (x.check === 'error') L.push(`| error | ${x.engine} | ${x.op} | ${x.doc} | - | - | ${x.detail.replace(/\|/g, '\\|').slice(0, 120)} | - | ${x.counter || '-'} |`)
+    else if (x.check === 'growth') L.push(`| growth | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} (128k) | ${fmt(x.base)} (32k) | trimmed exp ${x.value.toFixed(2)}, fastest exp ${x.fastExp.toFixed(2)}${x.baseExp === undefined ? '' : `, base ${x.baseExp.toFixed(2)}/${x.fastBaseExp.toFixed(2)}`} | ${EXP} | ${x.counter || '-'} |`)
+    else L.push(`| ratio | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} | ${fmt(x.base)} | ${x.value.toFixed(2)}x | ${x.limit}x | ${x.counter || '-'} |`)
   }
   L.push('')
 }
