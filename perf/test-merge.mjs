@@ -27,6 +27,12 @@ test('a mixed-counter head and baseline pair is rejected', () => {
   assert.throws(() => verdict(run), /unlike instruction counters/)
 })
 
+test('a direct unmerged run reports its counter', () => {
+  const run = shard('parse', 115, 100)
+  run.counter = 'perf'
+  assert.equal(verdict(run).failures[0].counter, 'perf')
+})
+
 test('a mixed-counter growth pair is rejected', () => {
   const small = shard('parse', 100, 100)
   const large = shard('parse', 100, 100)

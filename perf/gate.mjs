@@ -69,7 +69,7 @@ export function verdict(run) {
   const sameCounter = (label, ...samples) => {
     const counters = [...new Set(samples.filter(Boolean).map(sample => sample.counter).filter(Boolean))]
     if (counters.length > 1) throw new Error(`${label}: unlike instruction counters (${counters.join(', ')})`)
-    return counters[0]
+    return counters[0] ?? run.counter
   }
   const value = c => c && !c.err && c[metric]?.length ? med(c[metric]) : undefined
   const wall = c => c && !c.err && c.ns?.length ? med(c.ns) * unit / 1e6 : undefined
