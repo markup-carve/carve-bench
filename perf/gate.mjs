@@ -66,6 +66,11 @@ export function verdict(run) {
     return kept.reduce((sum, n) => sum + n, 0) / kept.length / unit
   }
   const cell = (op, f, e) => run.cells[`${op}|${f}|${e}`]
+  const sameCounter = (label, ...samples) => {
+    const counters = [...new Set(samples.filter(Boolean).map(sample => sample.counter).filter(Boolean))]
+    if (counters.length > 1) throw new Error(`${label}: unlike instruction counters (${counters.join(', ')})`)
+    return counters[0] ?? run.counter
+  }
   const value = c => c && !c.err && c[metric]?.length ? med(c[metric]) : undefined
   const wall = c => c && !c.err && c.ns?.length ? med(c.ns) * unit / 1e6 : undefined
   const measuredGrowth = c => c && !c.err && c[metric]?.length ? growthValue(c[metric]) : undefined
@@ -84,24 +89,25 @@ export function verdict(run) {
     const row = { op, file: f }
     for (const e of ENG) {
       const h = cell(op, f, `${e}-head`), b = cell(op, f, `${e}-base`)
+      const counter = sameCounter(`${e} ${op} ${f}`, h, b)
       const hm = value(h), bm = value(b)
       const paired = metric === 'instructions' && hm !== undefined && bm !== undefined && h.instructions.length === b.instructions.length
         ? med(h.instructions.map((count, i) => count / b.instructions[i]))
         : undefined
       const parseBase = value(run.parseShares?.[`${op}|${f}|${e}`] ?? cell('parse', f, `${e}-base`))
       const limit = cellRatioLimit(run.config.limits, e, op, bm, parseBase, metric)
-      row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), limit, ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
+      row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), limit, counter, ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
       const he = realErr(h)
       if (he) {
         row[e].err = he
-        if (crash(he)) failures.push({ check: 'error', engine: e, op, doc: doc(f), detail: he })
+        if (crash(he)) failures.push({ check: 'error', engine: e, op, doc: doc(f), counter, detail: he })
         else notes.push(`${e} ${op} ${doc(f)}: head errors${realErr(b) ? ', baseline too' : ', baseline does not'} (${he})`)
         continue
       }
       if (row[e].ratio === undefined) continue
       compared++
       if (metric !== 'instructions' && /-2k\.crv$/.test(f) && row[e].headMs !== undefined && row[e].headMs < MIN) { row[e].quiet = true; continue }
-      if (row[e].ratio > limit) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), head: hm, base: bm, value: row[e].ratio, limit })
+      if (row[e].ratio > limit) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), counter, head: hm, base: bm, value: row[e].ratio, limit })
     }
     rows.push(row)
   }
@@ -111,6 +117,7 @@ export function verdict(run) {
     if (!/-32k\.crv$/.test(f)) continue
     const big = f.replace('-32k.crv', '-128k.crv')
     for (const e of ENG) {
+      const counter = sameCounter(`${e} ${op} ${f} growth`, cell(op, f, `${e}-head`), cell(op, big, `${e}-head`), cell(op, f, `${e}-base`), cell(op, big, `${e}-base`))
       const s = measuredGrowth(cell(op, f, `${e}-head`)), l = measuredGrowth(cell(op, big, `${e}-head`))
       if (s === undefined || l === undefined) continue
       const x = exponent(s, l)
@@ -130,9 +137,9 @@ export function verdict(run) {
       const complete = retry && ['head32', 'head128', ...(bx === undefined ? [] : ['base32', 'base128'])]
         .every(key => retry[metric]?.[key]?.length >= retry.rounds)
       const remeasure = retry && { rounds: retry.rounds, head32: rs, head128: rl, exp: rx, fastExp: fastRx, baseExp: rbx, fastBaseExp: fastRbx, err: retry.err, complete }
-      growth.push({ engine: e, op, shape: f.replace('-32k.crv', ''), head32: s, head128: l, exp: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
+      growth.push({ engine: e, op, shape: f.replace('-32k.crv', ''), counter, head32: s, head128: l, exp: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
       if (initialFails && (!complete || remeasure.err || aboveLimit(rx, rbx) && aboveLimit(fastRx, fastRbx)))
-        failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), head: l, base: s, value: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
+        failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), counter, head: l, base: s, value: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
     }
   }
   return { pass: failures.length === 0, failures, notes, rows, growth, compared, metric, limits: { ratio: RATIO, exponent: EXP, minMs: MIN } }
