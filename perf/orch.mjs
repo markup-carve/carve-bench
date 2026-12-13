@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import readline from 'node:readline'
 import { cells as select, compositeOps, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
+import { warmCount } from './warm.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
 const opt = (name, d) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : d }
@@ -90,7 +91,6 @@ const skip = new Set()
 const names = Object.keys(ENGINES)
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
 // The first JS call after one warm call still settles the heap; the second is steady.
-const warmCount = (engine, round, file) => round === 0 ? (engine.startsWith('js-') ? (/-2k\.crv$/.test(file) ? 10 : 2) : 1) : 0
 const failed = (key, c, e, err) => { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err, ns: [], instructions: [] } }
 async function warmUp(e, c) {
   const key = `${c.op}|${c.src}|${e}`
