@@ -19,6 +19,9 @@ export const DEFAULT_DOCS = { diff: ['prose', 'conformance'] }
 
 export const ratioLimit = (limits, engine, op) => limits.ratioByEngineOperation?.[engine]?.[op] ?? limits.ratio
 
+// A maintainer-accepted exception for one engine, op and document (`fmt|conformance`); its reason is kept in config.
+export const cellException = (limits, engine, op, doc) => limits.ratioByEngineCell?.[engine]?.[`${op}|${doc}`]?.limit
+
 export const compositeOps = (ops, limits, engines) => {
   if (!ops || !ops.some(op => op === 'render' || op === 'ext')) return ops
   return engines.some(engine => ratioLimit(limits, engine, 'parse') !== limits.ratio)
@@ -26,7 +29,9 @@ export const compositeOps = (ops, limits, engines) => {
 }
 
 // Weight the ruled parse and render limits by their measured release instruction counts.
-export function cellRatioLimit(limits, engine, op, baseline, parseBaseline, metric) {
+export function cellRatioLimit(limits, engine, op, baseline, parseBaseline, metric, doc) {
+  const exception = doc === undefined ? undefined : cellException(limits, engine, op, doc)
+  if (exception !== undefined) return exception
   const normal = ratioLimit(limits, engine, op)
   if (metric !== 'instructions' || !['render', 'ext'].includes(op)) return normal
   const parseLimit = ratioLimit(limits, engine, 'parse')
@@ -95,7 +100,7 @@ export function verdict(run) {
         ? med(h.instructions.map((count, i) => count / b.instructions[i]))
         : undefined
       const parseBase = value(run.parseShares?.[`${op}|${f}|${e}`] ?? cell('parse', f, `${e}-base`))
-      const limit = cellRatioLimit(run.config.limits, e, op, bm, parseBase, metric)
+      const limit = cellRatioLimit(run.config.limits, e, op, bm, parseBase, metric, doc(f))
       row[e] = { head: hm, base: bm, headMs: wall(h), baseMs: wall(b), limit, counter, ratio: paired ?? (hm !== undefined && bm !== undefined ? hm / bm : undefined) }
       const he = realErr(h)
       if (he) {
