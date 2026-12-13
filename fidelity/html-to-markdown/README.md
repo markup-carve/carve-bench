@@ -29,21 +29,21 @@ left out: raw HTML passes through Markdown unchanged, so they measure nothing.
 | Converter | CommonMark spec (583) | GFM extensions (21) | READMEs (122) |
 |---|--:|--:|--:|
 | Carve 0.2.1 | 560 (text 582) | **21** (text 21) | **108** (text 122) |
-| Pandoc 3.1.3 (gfm) | 539 (text 571) | 19 (text 19) | 107 (text 121) |
-| Turndown 7.2.5 + GFM plugin | 529 (text 572) | 19 (text 19) | 104 (text 116) |
-| rehype-remark 10.0.1 + remark-gfm | **565** (text 583) | **21** (text 21) | 55 (text 121) |
+| Pandoc 3.1.3 (gfm) | 535 (text 571) | 19 (text 19) | 107 (text 121) |
+| Turndown 7.2.5 + GFM plugin | 526 (text 572) | 19 (text 19) | 104 (text 116) |
+| rehype-remark 10.0.1 + remark-gfm | **562** (text 583) | **21** (text 21) | 55 (text 121) |
 | html-to-markdown 4.0.3 (Python) | 516 (text 561) | 20 (text 21) | 91 (text 99) |
 | league/html-to-markdown 5.2.4 | 536 (text 581) | **21** (text 21) | 7 (text 113) |
-| markdownify 1.2.4 | 497 (text 549) | 18 (text 19) | 1 (text 105) |
-| html2text 2025.4.15 | 433 (text 534) | 19 (text 21) | 1 (text 106) |
-| node-html-markdown 2.0.0 | 411 (text 553) | 19 (text 21) | 1 (text 100) |
+| markdownify 1.2.4 | 494 (text 549) | 18 (text 19) | 1 (text 105) |
+| html2text 2025.4.15 | 430 (text 534) | 19 (text 21) | 1 (text 106) |
+| node-html-markdown 2.0.0 | 408 (text 553) | 19 (text 21) | 1 (text 100) |
 <!-- scores:end -->
 
 Bold marks the best value per column. All converters ran on 2026-12-13.
 
 ## Why Carve misses cases
 
-On the CommonMark spec, rehype-remark leads by five. Carve's own misses come from its Markdown
+On the CommonMark spec, rehype-remark leads by two. Carve's own misses come from its Markdown
 export, not its HTML import: the Carve source it imports is right in each of these cases. Found with
 this benchmark and reported in [carve-js#6590](https://github.com/markup-carve/carve-js/issues/6590),
 [carve-php#7435](https://github.com/markup-carve/carve-php/issues/7435) and

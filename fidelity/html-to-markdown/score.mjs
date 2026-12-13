@@ -42,7 +42,8 @@ function normal(node, inPre) {
         node.properties = kept;
         node.tagName = RENAMED[node.tagName] ?? node.tagName;
     }
-    const pre = inPre || node.tagName === 'pre';
+    // Spaces inside a code span are content, as in a code block.
+    const pre = inPre || node.tagName === 'pre' || node.tagName === 'code';
     let children = node.children.map((child) => normal(child, pre)).filter(Boolean);
     if (!pre && (node.type === 'root' || BLOCKS.has(node.tagName))) {
         const edge = (sibling) => !sibling || BLOCKS.has(sibling.tagName) || sibling.tagName === 'br';
