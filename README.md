@@ -262,6 +262,11 @@ Byte-identical to the same version's tree-route HTML:
   version's shortcuts on, Carve 0.2 is still faster on every document: 1.8x to 13x in JavaScript, 2.3x
   to 8.9x in Rust and 1.9x to 6.4x in PHP.
 
+## HTML to Markdown fidelity
+
+[fidelity/html-to-markdown](fidelity/html-to-markdown/README.md) compares how much of the HTML Carve and
+eight other converters keep when they turn HTML into Markdown. It measures output, not speed.
+
 ## Charts
 
 ![JavaScript, parse plus HTML](charts/js-html.svg)
