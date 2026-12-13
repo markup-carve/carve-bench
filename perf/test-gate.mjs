@@ -65,6 +65,27 @@ test('the report prints the applied ratio limit for PHP parse and default cells'
   assert.match(r.md, /\| render \| prose-8k \|[^\n]*\| 1\.50 \| 1\.1x \|/)
 })
 
+test('the accepted carve-php fmt|conformance exception applies to that cell only', () => {
+  const pass = compare('cell-exception', {
+    'fmt|real-conformance.crv|php-head': 14.8, 'fmt|real-conformance.crv|php-base': 10,
+  })
+  assert.equal(pass.status, 0)
+  assert.match(pass.md, /\| fmt \| conformance \|[^\n]*\| 1\.48 \| 1\.5x \|/)
+  const r = compare('cell-exception-bounds', {
+    'fmt|real-conformance.crv|php-head': 15.2, 'fmt|real-conformance.crv|php-base': 10,
+    'fmt|real-conformance.crv|js-head': 14.8, 'fmt|real-conformance.crv|js-base': 10,
+    'fmt|prose-8k.crv|php-head': 14.8, 'fmt|prose-8k.crv|php-base': 10,
+    'lint|real-conformance.crv|php-head': 14.8, 'lint|real-conformance.crv|php-base': 10,
+  })
+  assert.equal(r.status, 1)
+  assert.deepEqual(r.verdict.failures.map(f => [f.engine, f.op, f.doc, f.limit]).sort(), [
+    ['js', 'fmt', 'conformance', 1.1],
+    ['php', 'fmt', 'conformance', 1.5],
+    ['php', 'fmt', 'prose-8k', 1.1],
+    ['php', 'lint', 'conformance', 1.1],
+  ])
+})
+
 test('a 2 KB cell under minMs reports but does not gate', () => {
   const r = compare('quiet', { ...ok, 'parse|prose-2k.crv|js-head': 0.2, 'parse|prose-2k.crv|js-base': 0.1 })
   assert.equal(r.status, 0)

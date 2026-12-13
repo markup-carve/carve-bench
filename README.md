@@ -357,7 +357,11 @@ runners, then combines their cell data into one verdict. The merge checks that
 every engine ref matches before
 the gate compares the combined run. The run fails when any of these holds:
 
-- a cell's median paired head/base instruction ratio is more than 1.1x;
+- a cell's median paired head/base instruction ratio is more than 1.1x, or
+  more than the override `perf/config.json` sets for that engine and op
+  (`ratioByEngineOperation`) or that engine, op and document
+  (`ratioByEngineCell`, a maintainer-accepted exception that records its
+  reason; carve-php `fmt|conformance` at 1.5x, see carve-php#7369);
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
   the baseline's own exponent in both trimmed and fastest-call estimates,
   confirmed by another interleaved measurement;
