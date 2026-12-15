@@ -78,15 +78,16 @@ Of the 11 READMEs 0.2.2 misses, no other converter passes 10, and Pandoc passes 
 
 ## Rerun
 
-Needs Node.js, Python 3, PHP with Composer, and Pandoc.
+Needs Node.js, Python 3, PHP with Composer, and Pandoc (3.1.3 for the recorded results).
 
 ```sh
 npm ci
 npm run fetch-carve-main
 composer install
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-npm run convert
+npm run convert -- --saved-cases
 npm run score
 ```
 
+Omit `--saved-cases` to rebuild the corpus from the spec files and currently installed READMEs.
 `npm run score` alone rescores the committed `results/outputs.json.gz`.

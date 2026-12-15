@@ -1,7 +1,7 @@
 // Runs every converter over the cases and writes their Markdown to results/outputs.json.gz.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { importDocument } from '@markup-carve/carve/import';
 import { toMarkdown } from '@markup-carve/carve/export';
@@ -25,7 +25,10 @@ const require = createRequire(import.meta.url);
 const TurndownService = require('turndown');
 const { gfm } = require('turndown-plugin-gfm');
 
-const cases = await loadCases();
+const cases = process.argv.includes('--saved-cases')
+    ? JSON.parse(gunzipSync(readFileSync('results/outputs.json.gz'))).cases
+    : await loadCases();
+mkdirSync('corpus', { recursive: true });
 writeFileSync('corpus/cases.json', JSON.stringify(cases));
 const version = (name) => JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version;
 const each = (convert) => cases.map(({ html }) => {
