@@ -47,11 +47,11 @@ function engines(bool $part01): array
     $installed = static fn (string $name): string => (string)\Composer\InstalledVersions::getPrettyVersion($name);
 
     return [
-        ['id' => 'carve02', 'label' => 'Carve 0.2', 'version' => '0.2 (next2, MarkupCarve\\Carve\\Carve)', 'lang' => 'crv',
+        ['id' => 'carve02', 'label' => 'Carve 0.2', 'version' => 'carve-php ' . json_decode((string)file_get_contents(__DIR__ . '/../../pins.json'), true)['carve-php']['ref'], 'lang' => 'crv',
             'parse' => static fn (string $s): mixed => Carve::parse($s),
-            // Non-empty options (the default extension list) skip the CoreLayout shortcut toHtml takes without them.
-            'html' => static fn (string $s): string => Carve::toHtml($s, ['extensions' => []]),
-            'default' => static fn (string $s): string => Carve::toHtml($s)],
+            // A supplied tree skips the shortcuts available to source strings, even with default options.
+            'html' => static fn (string $s): string => Carve::render(Carve::parse($s)),
+            'default' => static fn (string $s): string => Carve::render($s)],
         ['id' => 'league-gfm', 'label' => 'league/commonmark GFM', 'version' => $installed('league/commonmark'), 'lang' => 'md',
             'parse' => static fn (string $s): mixed => $gfmParser->parse($s),
             'html' => static fn (string $s): string => $gfm->convert($s)->getContent()],
@@ -205,6 +205,7 @@ $documents = array_map(static fn (string $name): array => ['name' => $name, 'byt
 ]], $names);
 $result = [
     'language' => 'PHP',
+    'defaultCall' => $part01 ? 'CarveConverter::convert($s)' : 'Carve::render($s)',
     'runtime' => 'PHP ' . PHP_VERSION . ', JIT ' . jitState(),
     'jit' => jitState(),
     'extensions' => get_loaded_extensions(),

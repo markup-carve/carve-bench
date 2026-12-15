@@ -19,7 +19,7 @@ struct Engine {
 // The tree the renderer works on: parsed and resolved in an arena.
 fn carve02_parse(src: &str) -> usize {
     let arena = carve::Arena::new();
-    black_box(carve::parse_resolved_in(src, &carve::Options::default(), &arena).expect("parsed tree")).children.len()
+    black_box(carve::parse_resolved_in(src, &carve::RenderOptions::default(), &arena).expect("parsed tree")).children.len()
 }
 
 // The same tree before the resolve step (references, heading ids, numbers, sections).
@@ -29,7 +29,7 @@ fn carve02_parse_only(src: &str) -> usize {
 }
 
 fn carve02_html(src: &str) -> usize {
-    carve::render(src, &carve::Options::default()).len()
+    carve::render(src, &carve::RenderOptions::default()).len()
 }
 
 fn carve01_parse(src: &str) -> usize {
@@ -106,12 +106,12 @@ fn jotdown_html(src: &str) -> usize {
 
 fn engines() -> Vec<Engine> {
     vec![
-        Engine { id: "carve02", label: "Carve 0.2", version: "0.2 (carve-lang next2)", lang: "crv", parse: carve02_parse, html: carve02_html, default: Some(carve02_html) },
-        Engine { id: "carve02-parse-only", label: "Carve 0.2, no resolve", version: "0.2 (carve-lang next2)", lang: "crv", parse: carve02_parse_only, html: carve02_html, default: None },
+        Engine { id: "carve02", label: "Carve 0.2", version: carve::api::VERSION, lang: "crv", parse: carve02_parse, html: carve02_html, default: Some(carve02_html) },
+        Engine { id: "carve02-parse-only", label: "Carve 0.2, no resolve", version: carve::api::VERSION, lang: "crv", parse: carve02_parse_only, html: carve02_html, default: None },
         Engine { id: "carve01", label: "Carve 0.1", version: "carve-lang 0.1.14", lang: "crv", parse: carve01_parse, html: carve01_html, default: Some(carve01_default) },
         Engine { id: "pulldown-cmark", label: "pulldown-cmark (no tree)", version: "0.13.6", lang: "md", parse: pulldown_parse, html: pulldown_html, default: None },
-        Engine { id: "comrak", label: "comrak", version: "1.2.0", lang: "md", parse: comrak_parse, html: comrak_html, default: None },
-        Engine { id: "comrak-ext", label: "comrak + extensions", version: "1.2.0", lang: "md", parse: comrak_ext_parse, html: comrak_ext_html, default: None },
+        Engine { id: "comrak", label: "comrak", version: "1.3.0", lang: "md", parse: comrak_parse, html: comrak_html, default: None },
+        Engine { id: "comrak-ext", label: "comrak + extensions", version: "1.3.0", lang: "md", parse: comrak_ext_parse, html: comrak_ext_html, default: None },
         Engine { id: "jotdown", label: "jotdown (no tree)", version: "0.10.0", lang: "dj", parse: jotdown_parse, html: jotdown_html, default: None },
     ]
 }
@@ -209,7 +209,7 @@ fn main() {
         json!({
             "document": name,
             "carve01": counts(&carve01::render_html(&carve01::parse(src)).expect("tree")),
-            "carve02": counts(&carve::render(src, &carve::Options::default())),
+            "carve02": counts(&carve::render(src, &carve::RenderOptions::default())),
         })
     }).collect();
 
@@ -244,6 +244,7 @@ fn main() {
 
     let result = json!({
         "language": "Rust",
+        "defaultCall": "carve::render(src, &carve::RenderOptions::default())",
         "runtime": format!("rustc {}", env!("BENCH_RUSTC_VERSION")),
         "method": { "rounds": rounds, "sampleMs": sample_ms, "warmup": format!("one loop of at least {sample_ms} ms per cell"), "order": "rotated per round" },
         "engines": all.iter().map(|e| json!({ "id": e.id, "label": e.label, "version": e.version, "lang": e.lang })).collect::<Vec<_>>(),
@@ -262,8 +263,8 @@ fn main() {
             if c.phase == "default" {
                 let src = &sources[c.doc][c.engine];
                 let identical = match all[c.engine].id {
-                    "carve02" => carve::render(src, &carve::Options::default())
-                        == carve::render_tree(&carve::parse(src).expect("tree"), &carve::Options::default()).expect("tree HTML"),
+                    "carve02" => carve::render(src, &carve::RenderOptions::default())
+                        == carve::render_tree(&carve::parse(src).expect("tree"), &carve::RenderOptions::default()).expect("tree HTML"),
                     "carve01" => carve01::to_html(src) == carve01::render_html(&carve01::parse(src)).expect("tree"),
                     _ => unreachable!(),
                 };

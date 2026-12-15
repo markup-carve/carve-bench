@@ -39,7 +39,7 @@ function engines() {
   const v1Tree = (src) => v1.resolve(v1.parse(src))
   const v1Html = (src) => v1.renderHtml(v1.resolve(v1.parse(src, { positions: src.includes('![') })))
   return [
-    { id: 'carve02', label: 'Carve 0.2', version: '0.2 (next2, dist/index.js)', commit, lang: 'crv',
+    { id: 'carve02', label: 'Carve 0.2', version: packageVersion(CARVE_JS), commit, lang: 'crv',
       // An options object, even empty, skips the denseListHtml and fastCoreHtml shortcuts render(src) takes without one.
       parse: (src) => v2.parse(src), html: (src) => v2.render(src, {}), default: (src) => v2.render(src) },
     { id: 'carve01', label: 'Carve 0.1', version: packageVersion(CARVE_JS_01), commit: pins['carve-js-0.1'].commit, lang: 'crv', parse: v1Tree, html: v1Html, default: (src) => v1.carveToHtml(src) },

@@ -13,7 +13,7 @@ import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { cases as loadCases } from './corpus.mjs';
 
-// The unreleased carve-js main, built by fetch-carve-main.mjs.
+// The pinned carve-js main, built by fetch-carve-main.mjs.
 const main = JSON.parse(readFileSync('carve-main.json', 'utf8'));
 const built = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: '../../.engines/carve-js-main', encoding: 'utf8' }).trim();
 if (built !== main.commit) throw new Error(`.engines/carve-js-main is at ${built}, not the pin; run npm run fetch-carve-main`);
@@ -43,7 +43,7 @@ const pandoc = execFileSync('pandoc', ['--version']).toString().split('\n')[0].r
 
 const outputs = {
     [`Carve ${version('@markup-carve/carve')}`]: each((html) => toMarkdown(importDocument(html, { from: 'html' }).tree).output),
-    [`Carve main (unreleased, ${main.commit.slice(0, 7)})`]: each((html) => mainExport.toMarkdown(mainImport.importDocument(html, { from: 'html' }).tree).output),
+    [`Carve main (${main.commit.slice(0, 7)})`]: each((html) => mainExport.toMarkdown(mainImport.importDocument(html, { from: 'html' }).tree).output),
     [`Turndown ${version('turndown')} + GFM plugin`]: each((html) => turndown.turndown(html)),
     [`rehype-remark ${version('rehype-remark')} + remark-gfm`]: each((html) => String(remark.processSync(html))),
     [`node-html-markdown ${version('node-html-markdown')}`]: each((html) => NodeHtmlMarkdown.translate(html)),
