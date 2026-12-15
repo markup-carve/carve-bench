@@ -367,7 +367,8 @@ the gate compares the combined run. The run fails when any of these holds:
   more than the override `perf/config.json` sets for that engine and op
   (`ratioByEngineOperation`) or that engine, op and document
   (`ratioByEngineCell`, a maintainer-accepted exception that records its
-  reason; carve-php `fmt|conformance` at 1.5x, see carve-php#7369);
+  reason). The PHP parse and formatter exceptions apply only against 0.2.0
+  (`overrideBaseline`, see #166 and carve-php#7369). Against 0.2.2 all cells use 1.1x;
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
   the baseline's own exponent in both trimmed and fastest-call estimates,
   confirmed by another interleaved measurement;
