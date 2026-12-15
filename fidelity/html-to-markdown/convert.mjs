@@ -1,7 +1,7 @@
 // Runs every converter over the cases and writes their Markdown to results/outputs.json.gz.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { importDocument } from '@markup-carve/carve/import';
 import { toMarkdown } from '@markup-carve/carve/export';
@@ -12,6 +12,7 @@ import rehypeRemark from 'rehype-remark';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { cases as loadCases } from './corpus.mjs';
+import { savedCases } from './saved-cases.mjs';
 
 // The pinned carve-js main, built by fetch-carve-main.mjs.
 const main = JSON.parse(readFileSync('carve-main.json', 'utf8'));
@@ -26,7 +27,7 @@ const TurndownService = require('turndown');
 const { gfm } = require('turndown-plugin-gfm');
 
 const cases = process.argv.includes('--saved-cases')
-    ? JSON.parse(gunzipSync(readFileSync('results/outputs.json.gz'))).cases
+    ? savedCases(readFileSync('results/outputs.json.gz'))
     : await loadCases();
 mkdirSync('corpus', { recursive: true });
 writeFileSync('corpus/cases.json', JSON.stringify(cases));
