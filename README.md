@@ -14,7 +14,7 @@ average 2 to 4 on 16 threads, given with the results).
 |---|---|---|---|
 | JavaScript | `parse(src)` and `render(src)` of the carve-js package build (`dist/index.js`) | `resolve(parse(src))`, and `renderHtml(resolve(parse(src, { positions })))` | markdown-it, commonmark.js, djot.js |
 | Rust | `carve::parse_resolved_in` (the arena tree the renderer works on) and `carve::render` | `carve::parse`, and `carve::render_html(&carve::parse(src))` of the 0.1 crate | pulldown-cmark, comrak, jotdown |
-| PHP | `Carve::parse` and `Carve::toHtml` | `CarveConverter::parse`, and `render(parse(src))` | league/commonmark (GFM converter), php-collective/djot (`parse`, then `render`) |
+| PHP | `Carve::parse` and `Carve::render` | `CarveConverter::parse`, and `render(parse(src))` | league/commonmark (GFM converter), php-collective/djot (`parse`, then `render`) |
 
 Two tree-route measures per engine and document: **parse to tree** (source to the tree the engine renders
 from) and **parse plus HTML**. Each is given in microseconds per document and in MB/s of the
@@ -73,11 +73,13 @@ What follows from it:
   the renderer. The benchmark calls `parse` and then `render($document)`; `render` alone has no
   source, so the renderer takes its tree route.
 
-Carve 0.2 has shortcuts of its own on `main`. Called with a string and no options, carve-js
-`render(src)` first tries `denseListHtml` and `fastCoreHtml`, and carve-php `Carve::toHtml($src)` tries
-`CoreLayout::render`; all three write HTML without a tree. The harnesses pass default options
-explicitly for the tree-route measure (`render(src, {})`, `toHtml($src, ['extensions' => []])`), which skips them and gives the
-same HTML on all five documents. Without that, `commonmark-core` measured 2.4x (JavaScript) and 13x to
+Carve 0.2 can render some inputs without building a tree. The 0.2.2 harness uses
+`render(src, {})` in JavaScript to skip `denseListHtml` and `fastCoreHtml`. PHP uses
+`Carve::render(Carve::parse($src))` because even explicit default options can take a shortcut.
+The default calls are `render(src)` and `Carve::render($src)`, respectively.
+
+The published 0.2.0 measurements used `toHtml($src, ['extensions' => []])` in PHP to bypass
+shortcuts. Without that, `commonmark-core` measured 2.4x (JavaScript) and 13x to
 15x (PHP) faster for parse plus HTML than for parse alone. carve-rs has a `fast_plain` route in
 `carve::render`; it declines all five documents, so the Rust harness is unchanged.
 
@@ -306,7 +308,7 @@ The same in all three languages:
   load average at the start and end of the run and of every lane (`results/environment.json` and
   the `load` field of each lane file).
 
-Engines are pinned by commit in [`pins.json`](pins.json): Carve 0.2 at commits on `main` of carve-js,
+Engines are pinned by commit in [`pins.json`](pins.json): Carve 0.2.2 at the release tags of carve-js,
 carve-rs and carve-php, Carve 0.1 at their latest 0.1 release tags. `scripts/fetch.mjs` checks them
 out into `.engines/` (not committed) and builds both JavaScript engines. The Rust lane takes Carve
 0.1 from crates.io (`carve-lang =0.1.14`, the release the pin names): two path dependencies with one
@@ -330,7 +332,7 @@ A full run takes about 20 minutes. Set `CARGO_TARGET_DIR` to reuse a Rust build 
 
 `.github/workflows/perf-nightly.yml` measures carve-js, carve-php and carve-rs
 at an engine ref (default `main`) against the release baselines pinned in
-`perf/config.json` (the published 0.2.0 packages from npm, Packagist, and
+`perf/config.json` (the published 0.2.2 packages from npm, Packagist, and
 crates.io). It runs nightly at 02:30 UTC and by hand
 from Actions > perf-nightly > Run workflow, which is how a release cut uses it.
 
@@ -351,8 +353,7 @@ the run and job summary as information only. Ops: `parse`, `render`, `ext` (ever
 `fix`, `import` (HTML rendered by the baseline), `include` and `diff`. `diff` is
 `renderDiff` of an earlier version of the document (`diff/<doc>.crv`: lines
 dropped, words changed, paragraphs added) against the document, with both parses
-inside the counted call; the 0.2.0 baselines have no `renderDiff`, so it gates on
-growth and crashes only. Without `--doc` it runs on `prose` and `conformance`
+inside the counted call. All three 0.2.2 baselines support `renderDiff`. Without `--doc` it runs on `prose` and `conformance`
 (`DEFAULT_DOCS` in `perf/gate.mjs`). Documents: seven
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
@@ -366,7 +367,8 @@ the gate compares the combined run. The run fails when any of these holds:
   more than the override `perf/config.json` sets for that engine and op
   (`ratioByEngineOperation`) or that engine, op and document
   (`ratioByEngineCell`, a maintainer-accepted exception that records its
-  reason; carve-php `fmt|conformance` at 1.5x, see carve-php#7369);
+  reason). The PHP parse and formatter exceptions apply only against 0.2.0
+  (`overrideBaseline`, see #166 and carve-php#7369). Against 0.2.2 all cells use 1.1x;
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
   the baseline's own exponent in both trimmed and fastest-call estimates,
   confirmed by another interleaved measurement;
@@ -426,16 +428,14 @@ node perf/cells.mjs --engine carve-rs --path ../carve-rs --command import,fmt --
 `lists`, ...) or a real document (`conformance`); a shape runs at every size,
 so the 32 to 128 KB growth check is included. It prints one line per cell
 (ratio or growth, value, limit, PASS or FAIL) and exits 1 on any FAIL, or 2
-when no selected cell can be gated (the 0.1 baseline has no `fix`, `ext` or
-`include`, so those gate only on growth). An
+when no selected cell can be gated. An
 existing `node_modules` or `vendor` in the checkout is kept; carve-js is
 rebuilt unless `--no-build` is given. `--no-setup` skips `setup.mjs` when the
 caller has already run it on the same `--work` directory. The wrapper at `~/work/bin/bench-cells.sh`
 uses this same runner and verdict.
 
-After a release, move the baselines in `perf/config.json` to it (and set
-`api` to `0.2` once the baseline speaks the 0.2 API); limits and run sizes
-live there too.
+After a release, move the baselines in `perf/config.json` to the published packages.
+The same file sets the API version, limits and run sizes.
 
 ## Caveats
 
@@ -458,7 +458,7 @@ live there too.
   parser that `carve::parse` tries first. It returns the same full tree.
 - **The committed results are the run of 5 December 2026**, 7 rounds, with the Carve 0.2.0 releases
   of carve-js, carve-rs and carve-php and Carve 0.1 at carve-js 0.1.17, carve-rs 0.1.14 and
-  carve-php 0.1.18. `pins.json` names the commits.
+  carve-php 0.1.18. [The run environment](results/environment.json) records those commits.
 
 ## What this branch removed
 

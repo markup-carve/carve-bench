@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
-import { cells as select, compositeOps, orderForWarmup, verdict } from './gate.mjs'
+import { cells as select, compositeOps, limitsForBaseline, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
 import { warmCount } from './warm.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
@@ -20,6 +20,7 @@ const mode = opt('counter') || available()
 if (!['perf', 'callgrind'].includes(mode)) throw new Error(`unknown counter ${mode}`)
 const counter = new Counter(mode, path.join(work, 'counts'))
 const setup = JSON.parse(fs.readFileSync(path.join(work, 'setup.json'), 'utf8'))
+config.limits = limitsForBaseline(config.limits, setup.baseline)
 const requestedRounds = +opt('rounds', config.run.rounds)
 if (!Number.isInteger(requestedRounds) || requestedRounds < 1) throw new Error('--rounds must be a positive integer')
 const rounds = requestedRounds

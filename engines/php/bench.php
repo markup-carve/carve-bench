@@ -24,6 +24,21 @@ const ELEMENTS = [
     'td/th' => '/<t[dh][\s>]/', 'code' => '/<code[\s>]/',
 ];
 
+function pinRef(string $engine): string
+{
+    $json = file_get_contents(__DIR__ . '/../../pins.json');
+    if ($json === false) {
+        throw new RuntimeException('Cannot read pins.json');
+    }
+    $pins = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    $ref = $pins[$engine]['ref'] ?? null;
+    if (!is_string($ref) || trim($ref) === '') {
+        throw new RuntimeException("Missing or invalid ref for $engine in pins.json");
+    }
+
+    return $ref;
+}
+
 /**
  * @return array<int, array<string, mixed>>
  */
@@ -35,7 +50,7 @@ function engines(bool $part01): array
         return [
             // 0.1 normal path: parse, then render the tree. convert() would try the borrowed HTML layout first and pass
             // the source to the renderer; render() of a tree alone has no source to borrow from.
-            ['id' => 'carve01', 'label' => 'Carve 0.1', 'version' => 'carve-php ' . json_decode((string)file_get_contents(__DIR__ . '/../../pins.json'), true)['carve-php-0.1']['ref'], 'lang' => 'crv',
+            ['id' => 'carve01', 'label' => 'Carve 0.1', 'version' => 'carve-php ' . pinRef('carve-php-0.1'), 'lang' => 'crv',
                 'parse' => static fn (string $s): mixed => $carve01->parse($s),
                 'html' => static fn (string $s): string => $carve01->render($carve01->parse($s)),
                 'default' => static fn (string $s): string => $carve01->convert($s)],
@@ -47,11 +62,11 @@ function engines(bool $part01): array
     $installed = static fn (string $name): string => (string)\Composer\InstalledVersions::getPrettyVersion($name);
 
     return [
-        ['id' => 'carve02', 'label' => 'Carve 0.2', 'version' => '0.2 (next2, MarkupCarve\\Carve\\Carve)', 'lang' => 'crv',
+        ['id' => 'carve02', 'label' => 'Carve 0.2', 'version' => 'carve-php ' . pinRef('carve-php'), 'lang' => 'crv',
             'parse' => static fn (string $s): mixed => Carve::parse($s),
-            // Non-empty options (the default extension list) skip the CoreLayout shortcut toHtml takes without them.
-            'html' => static fn (string $s): string => Carve::toHtml($s, ['extensions' => []]),
-            'default' => static fn (string $s): string => Carve::toHtml($s)],
+            // A supplied tree skips the shortcuts available to source strings, even with default options.
+            'html' => static fn (string $s): string => Carve::render(Carve::parse($s)),
+            'default' => static fn (string $s): string => Carve::render($s)],
         ['id' => 'league-gfm', 'label' => 'league/commonmark GFM', 'version' => $installed('league/commonmark'), 'lang' => 'md',
             'parse' => static fn (string $s): mixed => $gfmParser->parse($s),
             'html' => static fn (string $s): string => $gfm->convert($s)->getContent()],
@@ -205,6 +220,7 @@ $documents = array_map(static fn (string $name): array => ['name' => $name, 'byt
 ]], $names);
 $result = [
     'language' => 'PHP',
+    'defaultCall' => $part01 ? 'CarveConverter::convert($s)' : 'Carve::render($s)',
     'runtime' => 'PHP ' . PHP_VERSION . ', JIT ' . jitState(),
     'jit' => jitState(),
     'extensions' => get_loaded_extensions(),

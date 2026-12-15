@@ -83,6 +83,10 @@ macro_rules! ops_02 {
             }
         }
         ops.insert("fix", Box::new(move |s| api::lint(s, &fo).map(drop).map_err(|e| format!("{e:?}"))));
+        // Each driver links one crate. Published 0.2.2 exposes only target-specific options.
+        #[cfg(any(feature = "head-html-import", feature = "base-html-import"))]
+        let io = api::HtmlImportOptions::default();
+        #[cfg(not(any(feature = "head-html-import", feature = "base-html-import")))]
         let io = api::ImportOptions::default();
         ops.insert("import", Box::new(move |s| api::import_document(s, &io).map(drop).map_err(|e| format!("{e:?}"))));
         let r2: Reader = $read;

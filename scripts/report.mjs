@@ -70,7 +70,7 @@ function defaultCallSection(lanes) {
     '### Default call: Carve 0.2 against Carve 0.1, shortcuts on',
     'Speed ratio of the medians (0.1 time / 0.2 time; above 1x means 0.2 is faster).',
     defaultCallTable(lanes),
-    ...lanes.map((lane) => `${lane.title}: Carve 0.2 ${calls[lane.id][0]}; Carve 0.1 ${calls[lane.id][1]}.`),
+    ...lanes.map((lane) => `${lane.title}: Carve 0.2 ${lane.data.defaultCall ? `\`${lane.data.defaultCall}\`` : calls[lane.id][0]}; Carve 0.1 ${calls[lane.id][1]}.`),
     'Byte-identical to the same version\'s tree-route HTML:',
     defaultCallFlags(lanes),
   ].join('\n\n')

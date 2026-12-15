@@ -17,6 +17,17 @@ export const orderForWarmup = list => {
 // shapes until markup-carve/carve#7953 lands in every engine.
 export const DEFAULT_DOCS = { diff: ['prose', 'conformance'] }
 
+// Keep release-specific allowances only for the installed versions they were approved against.
+export function limitsForBaseline(limits, baseline) {
+  const active = structuredClone(limits)
+  for (const [engine, version] of Object.entries(limits.overrideBaseline ?? {})) {
+    if (baseline[engine] === version) continue
+    delete active.ratioByEngineOperation?.[engine]
+    delete active.ratioByEngineCell?.[engine]
+  }
+  return active
+}
+
 export const ratioLimit = (limits, engine, op) => limits.ratioByEngineOperation?.[engine]?.[op] ?? limits.ratio
 
 // A maintainer-accepted exception for one engine, op and document (`fmt|conformance`); its reason is kept in config.

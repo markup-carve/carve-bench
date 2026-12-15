@@ -1,6 +1,6 @@
 // Runs every converter over the cases and writes their Markdown to results/outputs.json.gz.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { importDocument } from '@markup-carve/carve/import';
@@ -12,8 +12,9 @@ import rehypeRemark from 'rehype-remark';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { cases as loadCases } from './corpus.mjs';
+import { savedCases } from './saved-cases.mjs';
 
-// The unreleased carve-js main, built by fetch-carve-main.mjs.
+// The pinned carve-js main, built by fetch-carve-main.mjs.
 const main = JSON.parse(readFileSync('carve-main.json', 'utf8'));
 const built = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: '../../.engines/carve-js-main', encoding: 'utf8' }).trim();
 if (built !== main.commit) throw new Error(`.engines/carve-js-main is at ${built}, not the pin; run npm run fetch-carve-main`);
@@ -25,7 +26,10 @@ const require = createRequire(import.meta.url);
 const TurndownService = require('turndown');
 const { gfm } = require('turndown-plugin-gfm');
 
-const cases = await loadCases();
+const cases = process.argv.includes('--saved-cases')
+    ? savedCases(readFileSync('results/outputs.json.gz'))
+    : await loadCases();
+mkdirSync('corpus', { recursive: true });
 writeFileSync('corpus/cases.json', JSON.stringify(cases));
 const version = (name) => JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version;
 const each = (convert) => cases.map(({ html }) => {
@@ -43,7 +47,7 @@ const pandoc = execFileSync('pandoc', ['--version']).toString().split('\n')[0].r
 
 const outputs = {
     [`Carve ${version('@markup-carve/carve')}`]: each((html) => toMarkdown(importDocument(html, { from: 'html' }).tree).output),
-    [`Carve main (unreleased, ${main.commit.slice(0, 7)})`]: each((html) => mainExport.toMarkdown(mainImport.importDocument(html, { from: 'html' }).tree).output),
+    [`Carve main (${main.commit.slice(0, 7)})`]: each((html) => mainExport.toMarkdown(mainImport.importDocument(html, { from: 'html' }).tree).output),
     [`Turndown ${version('turndown')} + GFM plugin`]: each((html) => turndown.turndown(html)),
     [`rehype-remark ${version('rehype-remark')} + remark-gfm`]: each((html) => String(remark.processSync(html))),
     [`node-html-markdown ${version('node-html-markdown')}`]: each((html) => NodeHtmlMarkdown.translate(html)),

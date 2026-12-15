@@ -13,7 +13,7 @@ much of the HTML each one keeps, not speed.
 2. **Convert.** Every converter turns each case into Markdown, in its default GFM-like setup
    (`convert.mjs`, `convert.py`, `convert.php`). Carve runs `importDocument` and `toMarkdown` twice:
    from the published `@markup-carve/carve` and from carve-js `main` at the commit in
-   `carve-main.json`, which is not released yet.
+   `carve-main.json`, which matches the 0.2.2 tag for this run.
 3. **Score.** The Markdown is rendered with markdown-it, a current CommonMark renderer with GFM
    tables and strikethrough, and compared with the input HTML (`score.mjs`):
    - **Structure** counts a case when the elements, their order and the attributes Markdown can
@@ -29,8 +29,8 @@ left out: raw HTML passes through Markdown unchanged, so they measure nothing.
 <!-- scores:start -->
 | Converter | CommonMark spec (583) | GFM extensions (21) | READMEs (122) |
 |---|--:|--:|--:|
-| Carve main (unreleased, 3ac60fc) | **567** (text 583) | **21** (text 21) | **111** (text 122) |
-| Carve 0.2.1 | 560 (text 582) | **21** (text 21) | 108 (text 122) |
+| Carve 0.2.2 | **567** (text 583) | **21** (text 21) | **111** (text 122) |
+| Carve main (6362bba) | **567** (text 583) | **21** (text 21) | **111** (text 122) |
 | Pandoc 3.1.3 (gfm) | 535 (text 571) | 19 (text 19) | 107 (text 121) |
 | Turndown 7.2.5 + GFM plugin | 526 (text 572) | 19 (text 19) | 104 (text 116) |
 | rehype-remark 10.0.1 + remark-gfm | 562 (text 583) | **21** (text 21) | 55 (text 121) |
@@ -41,11 +41,14 @@ left out: raw HTML passes through Markdown unchanged, so they measure nothing.
 | node-html-markdown 2.0.0 | 408 (text 553) | 19 (text 21) | 1 (text 100) |
 <!-- scores:end -->
 
-Bold marks the best value per column. All converters ran on 2026-12-14.
+Bold marks the best value per column. Both Carve builds ran on 2026-12-15 against the saved inputs from 2026-12-14.
+The other converters retain their outputs from that run. A fresh conversion can pick up a
+different set of READMEs when the npm dependency graph changes.
 
 ## Why Carve misses cases
 
-Carve `main` is the code of the next release. Against 0.2.1 it fixes three Markdown export bugs
+Carve 0.2.2 and the pinned `main` produced identical Markdown for all 796 inputs.
+Compared with 0.2.1, the release fixes three Markdown export bugs
 that this benchmark found ([carve-js#6590](https://github.com/markup-carve/carve-js/issues/6590),
 [carve-php#7435](https://github.com/markup-carve/carve-php/issues/7435),
 [carve-rs#5952](https://github.com/markup-carve/carve-rs/issues/5952)): a loose list written without
@@ -54,7 +57,7 @@ list item written as `- ---`. It also reads cell alignment from any `text-align`
 ([carve#8195](https://github.com/markup-carve/carve/issues/8195)), where 0.2.1 knew only the
 spelling its own renderer writes.
 
-The 16 CommonMark cases `main` still misses:
+The 16 CommonMark cases 0.2.2 still misses:
 
 - **A list with one item is always tight in Carve** (C2-B-062), so its first paragraph has no
   `<p>`. `<li><p>foo</p><pre>` in a list of one item comes back as `<li>foo<pre>` (11 cases). Most
@@ -63,7 +66,7 @@ The 16 CommonMark cases `main` still misses:
   (C2-M-033), so `<li>a<blockquote>` comes back as `<li><p>a</p><blockquote>` (3 cases).
 - **Empty headings** are dropped, and **a link title over several lines** comes back on one line.
 
-Of the 11 READMEs `main` misses, no other converter passes 10, and Pandoc passes the eleventh.
+Of the 11 READMEs 0.2.2 misses, no other converter passes 10, and Pandoc passes the eleventh.
 
 ## Caveats
 
@@ -75,15 +78,16 @@ Of the 11 READMEs `main` misses, no other converter passes 10, and Pandoc passes
 
 ## Rerun
 
-Needs Node.js, Python 3, PHP with Composer, and Pandoc.
+Needs Node.js, Python 3, PHP with Composer, and Pandoc (3.1.3 for the recorded results).
 
 ```sh
 npm ci
 npm run fetch-carve-main
 composer install
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-npm run convert
+npm run convert -- --saved-cases
 npm run score
 ```
 
+Omit `--saved-cases` to rebuild the corpus from the spec files and currently installed READMEs.
 `npm run score` alone rescores the committed `results/outputs.json.gz`.
