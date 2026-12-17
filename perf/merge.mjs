@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cells as select, ENG } from './gate.mjs'
+import { cells as select, driversFor, ENG } from './gate.mjs'
 
 export function mergeRuns(runs, sources = []) {
   if (!runs.length) throw new Error('no perf shards')
@@ -46,7 +46,8 @@ export function mergeRuns(runs, sources = []) {
 
 export function assertFull(run) {
   if (!Array.isArray(run.files) || !run.files.length) throw new Error('merged run has no corpus manifest')
-  const expected = new Set(select(run.files).flatMap(c => ENG.flatMap(e => [`${c.op}|${c.src}|${e}-head`, `${c.op}|${c.src}|${e}-base`])))
+  const names = ENG.flatMap(e => [`${e}-head`, `${e}-base`])
+  const expected = new Set(select(run.files).flatMap(c => driversFor(c, names).map(name => `${c.op}|${c.src}|${name}`)))
   const actual = Object.keys(run.cells)
   if (actual.length !== expected.size || actual.some(key => !expected.has(key)))
     throw new Error(`incomplete perf run: ${actual.length} cells, expected ${expected.size}`)

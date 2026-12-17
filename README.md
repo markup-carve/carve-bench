@@ -358,6 +358,13 @@ inside the counted call. All three 0.2.2 baselines support `renderDiff`. Without
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
 
+The `incomplete-attributes` family checks parse growth on each engine head at
+32 and 128 KB. Each opening brace can start an assignment that shares the
+same tail of bare keys. The 0.2.2 JavaScript and PHP parsers rescan that
+tail for every opening brace ([carve#8316](https://github.com/markup-carve/carve/issues/8316)).
+This family checks the 1.2 exponent limit directly. It skips release calls
+and HTML generation to keep the quadratic work out of setup and sampling.
+
 The nightly splits operations and large document families across thirteen parallel
 runners, then combines their cell data into one verdict. The merge checks that
 every engine ref matches before
