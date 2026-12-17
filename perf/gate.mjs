@@ -7,6 +7,11 @@ export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'i
 // Document name of a corpus file: `table-128k.crv` -> `table`, `real-conformance.crv` -> `conformance`.
 export const shape = f => f.replace(/\.crv$/, '').replace(/^real-/, '').replace(/-\d+k$/, '')
 
+// Stress inputs check the absolute growth limit on each head. A quadratic release would
+// time out in warm-up and could mask an equally steep regression in the growth comparison.
+const growthOnly = file => shape(file) === 'incomplete-attributes'
+export const driversFor = (cell, names) => growthOnly(cell.src) ? names.filter(name => name.endsWith('-head')) : names
+
 // Measure short members of a document family first so their warm calls prime shared engine paths.
 export const orderForWarmup = list => {
   const size = f => +(f.match(/-(\d+)k\.crv$/)?.[1] || Infinity)
@@ -56,7 +61,7 @@ export function cells(files, { ops = OPS, docs } = {}) {
   for (const f of [...files].sort()) {
     if (docs && !docs.some(d => d === shape(f) || d === f.replace(/\.crv$/, '') || d === f)) continue
     for (const op of OPS) {
-      if (!ops.includes(op)) continue
+      if (!ops.includes(op) || (growthOnly(f) && op !== 'parse')) continue
       if (op === 'include' ? !f.startsWith('includes-') : f.startsWith('includes-') && op !== 'parse') continue
       if (!docs && DEFAULT_DOCS[op] && !DEFAULT_DOCS[op].includes(shape(f))) continue
       out.push({ op, file: op === 'import' ? 'html/' + f.replace(/\.crv$/, '.html') : op === 'diff' ? 'diff/' + f : f, src: f })

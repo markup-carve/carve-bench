@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
-import { cells as select, compositeOps, limitsForBaseline, orderForWarmup, verdict } from './gate.mjs'
+import { cells as select, compositeOps, driversFor, limitsForBaseline, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
 import { warmCount } from './warm.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
@@ -114,11 +114,12 @@ async function sample(e, c) {
 }
 // Warm every cell before the first counted round. A JS cell counted right after its own warm calls,
 // before the driver has run the other cells, read up to 7% below its later rounds.
-for (const c of cells) await Promise.all(names.map(e => warmUp(e, c)))
+for (const c of cells) await Promise.all(driversFor(c, names).map(e => warmUp(e, c)))
 console.error(`warm-up done ${new Date().toISOString()}`)
 for (let r = 0; r < rounds; r++) {
   for (const [ci, c] of cells.entries()) {
-    const order = names.map((_, i) => names[(i + r + ci) % names.length])
+    const active = driversFor(c, names)
+    const order = active.map((_, i) => active[(i + r + ci) % active.length])
     if (mode === 'callgrind') await Promise.all(order.map(e => sample(e, c)))
     else for (const e of order) await sample(e, c)
     // A base cell already settleFactor x slower than its head cannot decide the ratio; stop sampling it.

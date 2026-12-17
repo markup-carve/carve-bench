@@ -31,6 +31,12 @@ const docs = []
 const write = (name, text) => { fs.writeFileSync(path.join(OUT, name), text); if (!name.startsWith('includes-')) docs.push(name) }
 let maxParts = 0
 for (const kb of config.run.sizes) {
+  // One paragraph, with both the assignment count and the shared suffix growing (carve#8316).
+  // Parse growth only. Rendering this through the pinned release during setup is itself quadratic.
+  if (kb === 32 || kb === 128) {
+    const repeats = Math.floor((kb * 1024 - 1) / 6)
+    fs.writeFileSync(path.join(OUT, `incomplete-attributes-${kb}k.crv`), '{a=x'.repeat(repeats) + ' b'.repeat(repeats) + '!')
+  }
   for (const [name, unit] of Object.entries(shapes)) write(`${name}-${kb}k.crv`, fill(unit, kb))
   write(`table-${kb}k.crv`, fill(i => `| r${i} | ${w(i, 2)} | *v${i}* | ${BT}c${BT} |\n`, kb, '|= Key |= Name |= Value |= Code |\n'))
   let n = 0
