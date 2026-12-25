@@ -54,8 +54,15 @@ for (const g of v.growth.filter(g => g.engine === engine)) {
   const second = g.remeasure ? `, second trimmed/fast ${g.remeasure.complete ? `${f2(g.remeasure.exp)}/${f2(g.remeasure.fastExp)}` : 'incomplete'}` : ''
   line(failed('growth', g.op, d) ? 'FAIL' : 'PASS', 'growth', g.op.padEnd(7), d.padEnd(22), `head ${f2(g.head32)} -> ${f2(g.head128)} ${unit}`, `trimmed/fast ${f2(g.exp)}/${f2(g.fastExp)}${second}`, `base ${f2(g.baseExp)}/${f2(g.fastBaseExp)}`, `(limit ${EXP})`)
 }
+for (const s of v.sums.filter(s => s.engine === engine)) {
+  if (s.ratio !== undefined) gated++
+  const failure = v.failures.find(x => ['sum', 'hold', 'error'].includes(x.check) && x.engine === engine && x.op === s.op && x.doc === s.doc)
+  line(failure ? 'FAIL' : 'PASS', 'sum   ', s.op.padEnd(7), s.doc.padEnd(22), `head ${f2(s.head)} ${unit}`, `base ${f2(s.base)} ${unit}`, `ratio ${s.ratio?.toFixed(3) ?? '-'}`, `(limit ${s.limit}, ${s.files} files${s.hold ? `, held for ${s.hold.ticket}` : ''})`, ...(failure?.detail ? [failure.detail] : []))
+  for (const f of s.worst) lines.push(`        ${f.ratio.toFixed(2)}  ${f.file.replace('ordinary/', '')}`)
+  for (const f of s.skipped) lines.push(`        left out: ${f.file}${f.err ? ` (${f.err})` : ''}`)
+}
 const fails = v.failures.filter(x => x.engine === engine).length
 console.log(lines.join('\n'))
 const status = fails ? `FAIL (${fails})` : gated ? 'PASS' : 'NO GATED CELLS'
-console.log(`carve-${engine} ${run.setup.head[engine].commit.slice(0, 8)} vs ${run.setup.baseline[engine]}: ${status}, ${gated} gated of ${lines.length} cells, ${run.rounds} rounds, load ${run.load.map(l => l[0].toFixed(1)).join(' ')} on ${os.cpus().length} CPUs; run ${out}`)
+console.log(`carve-${engine} ${run.setup.head[engine].commit.slice(0, 8)} vs ${run.setup.baseline[engine]}: ${status}, ${gated} gated of ${v.rows.length + v.sums.length + v.growth.length} cells, ${run.rounds} rounds, load ${run.load.map(l => l[0].toFixed(1)).join(' ')} on ${os.cpus().length} CPUs; run ${out}`)
 process.exitCode = fails ? 1 : gated ? 0 : 2

@@ -1,10 +1,10 @@
 {
   "baseline": {
-    "label": "0.2.2",
+    "label": "0.2.3",
     "api": "0.2",
-    "js": { "package": "@markup-carve/carve", "version": "0.2.2" },
-    "php": { "package": "markup-carve/carve-php", "version": "0.2.2" },
-    "rs": { "crate": "carve-lang", "version": "0.2.2" }
+    "js": { "package": "@markup-carve/carve", "version": "0.2.3" },
+    "php": { "package": "markup-carve/carve-php", "version": "0.2.3" },
+    "rs": { "crate": "carve-lang", "version": "0.2.3" }
   },
   "limits": {
     "ratio": 1.1,
@@ -17,6 +17,15 @@
         "fmt|conformance": {
           "limit": 1.5,
           "reason": "Accepted by the maintainer on 2026-12-13 in markup-carve/carve-php#7369: the specified two-pass Stage B writer plus the typed parse cost 1.48x of 0.2.0. Fails again above 1.50x."
+        }
+      }
+    },
+    "ordinary": {
+      "ratio": 1.1,
+      "holds": {
+        "php": {
+          "fmt|ordinary-carve": { "limit": 2.15, "ticket": "markup-carve/carve-php#7827" },
+          "fmt|ordinary-published": { "limit": 1.21, "ticket": "markup-carve/carve-php#7827" }
         }
       }
     },

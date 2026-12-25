@@ -10,7 +10,7 @@ const run = JSON.parse(fs.readFileSync(file, 'utf8'))
 const { ratio: RATIO, exponent: EXP, minMs: MIN } = run.config.limits
 const doc = f => f.replace(/\.crv$/, '').replace(/^real-/, '')
 const fmt = v => v === undefined ? '-' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)
-const { pass, failures, notes, rows, growth, compared } = verdict(run)
+const { pass, failures, notes, rows, sums, growth, compared } = verdict(run)
 const counted = run.metric === 'instructions'
 const measure = counted ? 'user-space instructions per call' : 'milliseconds per call'
 const unit = counted ? 'instructions' : 'ms'
@@ -27,7 +27,7 @@ if (run.shards?.length) {
   L.push('')
 }
 L.push(`Limits: ${counted ? 'median of paired head/base round ratios' : 'head/base median'} at most ${RATIO}x by default, with per-cell overrides shown below; 32 to 128 KB growth exponent (both trimmed and fastest-call estimates) at most ${EXP} unless the baseline grows as fast; no crash, panic or timeout. ${counted ? 'Every cell, including 2 KB, is gated by instructions.' : `2 KB cells under ${MIN} ms do not gate.`} Elapsed time is informational only.`, '')
-L.push(pass ? `${compared} head/base cells and ${growth.length} growth pairs within limits.` : `${failures.length} failures (${compared} head/base cells, ${growth.length} growth pairs checked).`, '')
+L.push(pass ? `${compared} head/base cells, ${sums.length} ordinary-file sums and ${growth.length} growth pairs within limits.` : `${failures.length} failures (${compared} head/base cells, ${sums.length} ordinary-file sums, ${growth.length} growth pairs checked).`, '')
 const remeasured = growth.filter(g => g.remeasure)
 if (remeasured.length) {
   L.push(`Re-measured ${remeasured.length} initially failing growth ${remeasured.length === 1 ? 'pair' : 'pairs'}; both estimates in both measurements must fail the growth limit.`, '')
@@ -43,9 +43,18 @@ if (!pass) {
   for (const x of failures) {
     if (x.check === 'error') L.push(`| error | ${x.engine} | ${x.op} | ${x.doc} | - | - | ${x.detail.replace(/\|/g, '\\|').slice(0, 120)} | - | ${x.counter || '-'} |`)
     else if (x.check === 'growth') L.push(`| growth | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} (128k) | ${fmt(x.base)} (32k) | trimmed exp ${x.value.toFixed(2)}, fastest exp ${x.fastExp.toFixed(2)}${x.baseExp === undefined ? '' : `, base ${x.baseExp.toFixed(2)}/${x.fastBaseExp.toFixed(2)}`} | ${EXP} | ${x.counter || '-'} |`)
-    else L.push(`| ratio | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} | ${fmt(x.base)} | ${x.value.toFixed(2)}x | ${x.limit}x | ${x.counter || '-'} |`)
+    else L.push(`| ${x.check} | ${x.engine} | ${x.op} | ${x.doc} | ${fmt(x.head)} | ${fmt(x.base)} | ${x.value.toFixed(2)}x${x.detail ? ` (${x.detail})` : ''} | ${x.limit}x | ${x.counter || '-'} |`)
   }
   L.push('')
+}
+if (sums.length) {
+  L.push('Ordinary files, one sum per engine, op and set:', '')
+  L.push(`| engine | op | set | files | head ${unit} | base ${unit} | ratio | limit | hold |`, '|---|---|---|---:|---:|---:|---:|---:|---|')
+  for (const s of sums) L.push(`| ${s.engine} | ${s.op} | ${s.doc} | ${s.files} | ${fmt(s.head)} | ${fmt(s.base)} | ${s.ratio === undefined ? '-' : `${s.ratio.toFixed(3)}x`} | ${s.limit}x | ${s.hold?.ticket ?? '-'} |`)
+  L.push('', '<details><summary>Ordinary files: the five highest ratios per sum (information only)</summary>', '')
+  L.push(`| engine | op | file | head ${unit} | base ${unit} | ratio |`, '|---|---|---|---:|---:|---:|')
+  for (const s of sums) for (const f of s.worst) L.push(`| ${s.engine} | ${s.op} | ${f.file.replace('ordinary/', '')} | ${fmt(f.head)} | ${fmt(f.base)} | ${f.ratio.toFixed(2)}x |`)
+  L.push('', '</details>', '')
 }
 for (const n of notes) L.push(`- ${n}`)
 if (notes.length) L.push('')

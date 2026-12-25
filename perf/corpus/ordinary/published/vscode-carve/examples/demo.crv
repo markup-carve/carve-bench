@@ -1,0 +1,232 @@
+---
+title: Carve Feature Demo
+date: 2026-06-02
+author: Carve
+tags: [demo, reference]
+---
+
+%% This file exercises the Carve markup constructs supported by the grammar.
+%% Lines beginning with %% are comments and do not render.
+
+{#top}
+# Carve Feature Demo
+
+A single document touching every core construct, plus a few renderer-dependent
+extensions at the end. Open it with *Carve: Open Preview* to see it rendered.
+
+{#headings .featured}
+## Headings and attributes
+
+# Level 1
+## Level 2
+### Level 3
+#### Level 4
+##### Level 5
+###### Level 6
+
+A heading takes an explicit id and classes from an attribute line above it:
+`{#install .lead}` over `## Setup`.
+
+{#inline}
+## Inline formatting
+
+%% carve-lint-disable-next-line markdown-italic-underline, comment-shaped-emphasis
+/italic/, *bold*, */bold italic/*, {_underline_}, {~strikethrough~}, {=highlight=},
+super{^script^} and sub{,script,}. Inline `code span`, and raw inline passthrough
+`<abbr>HTML</abbr>`{=html} emitted verbatim.
+
+Editorial markup: {+ added text +}, {- deleted text -},
+{- old phrase -}{+ new phrase +}, and an {# editorial note #}.
+
+Escapes keep specials literal: \*not bold\*, \/not italic\/, \#not-a-tag.
+
+{#comments}
+## Comments
+
+A `%%` line is a whole-line comment and does not render.
+
+%% This whole line is a comment.
+
+A trailing `%%` after text on any line is also a comment %% like this tail note
+and is stripped from the rendered output. It works after a heading, in a
+blockquote, in a table cell, and after a caption too.
+
+A `%%%` fence opens a block comment, closed by a fence of the same length:
+
+%%%
+Everything inside this block is a comment
+and does not render.
+%%%
+
+{#links}
+## Links and images
+
+Inline [link](https://example.com), titled
+[link](https://example.com "Hover title"), autolink <https://example.com>,
+email autolink <hello@example.com>, and a reference [link][site].
+
+A collapsed reference [site][] reuses the label as the reference.
+
+Cross-reference to a heading by id: jump to </#top>.
+
+[site]: https://example.com "Reference definition"
+
+![A descriptive alt text](images/diagram.png)
+^ Figure 1: images may carry a caption line.
+
+{#lists}
+## Lists
+
+Unordered:
+
+- apples
+- oranges
+  - clementines
+  - blood oranges
+- pears
+
+Ordered:
+
+1. clone the repo
+2. install dependencies
+   - run the build
+   - run the tests
+3. ship it
+
+Tasks:
+
+- [x] write the grammar
+- [x] write the corpus
+- [ ] write more demos
+
+Definition list:
+
+:: Carve
+:  A post-Markdown lightweight markup language.
+:: Djot
+:  The markup language Carve evolves from.
+
+{#quotes}
+## Blockquotes
+
+> The best way to predict the future is to invent it.
+^ Alan Kay
+
+{#tables}
+## Tables
+
+|= Fruit       |={>} Price |={~} Stock |
+| Apple        |      1.20 |       In |
+| Banana       |      0.50 |       In |
+| Dragon fruit |      4.00 |      Out |
+^ Table 1: column alignment - left, right, center.
+
+{#code}
+## Code and raw blocks
+
+A fenced code block with a language:
+
+```python
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+```
+
+A longer backtick fence holds a shorter one:
+
+````carve
+```yaml
+key: value
+list:
+  - one
+  - two
+```
+````
+
+A raw block passes content through to a named format unchanged:
+
+```=html
+<details><summary>Native HTML</summary>Rendered as-is.</details>
+```
+
+{#math}
+## Math
+
+Inline math uses a dollar before a code span: $`e = mc^2`.
+
+Display math uses a double dollar:
+
+$$`\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}`
+
+{#admonitions}
+## Admonitions and divs
+
+::: note
+A plain note callout.
+:::
+
+::: tip "With a title"
+Admonitions accept an optional quoted title.
+:::
+
+::: warning
+Heed this warning.
+:::
+
+::: danger
+Critical information.
+:::
+
+A bare `:::` fence with no admonition type, under an `{#id .class}` line, is a
+generic styled container, not a colored callout:
+
+{#callout .highlight}
+:::
+This block has only an id and classes, so it renders as a plain
+`<div id="callout" class="highlight">` wrapper you can target with your own CSS.
+:::
+
+{#tokens}
+## Mentions, tags, and inline extensions
+
+Mention a person with @alice and reference a tag like #release-1.0.
+Use the keyboard semantic span: press [Ctrl+C]{kbd} to copy.
+
+{#footnotes}
+## Footnotes
+
+Carve supports footnotes[^note] with definitions collected anywhere.[^second]
+
+[^note]: The reference and its definition are linked by label.
+[^second]: Definitions can appear in any order.
+
+{#typography}
+## Smart typography
+
+Dashes and ellipsis: an em dash --- an en range 10--20 ... and so on.
+Arrows and comparisons: --> <-- <--> ==> , != <= >= , (tm).
+
+***
+
+{#mermaid}
+## Mermaid (Tier-3 extension)
+
+%% Mermaid is a third-party extension, not core Carve. It is written as a
+%% fenced code block tagged `mermaid`. It only renders as a diagram when the
+%% renderer enables the Mermaid extension; otherwise it shows as a code block.
+
+```mermaid
+graph TD
+    A[Write Carve] --> B{LSP diagnostics}
+    B -->|clean| C[Preview]
+    B -->|warnings| D[Quick fix]
+    D --> A
+    C --> E[Publish]
+```
+
+```mermaid
+sequenceDiagram
+    Author->>Editor: type Carve
+    Editor->>LSP: textDocument/didChange
+    LSP-->>Editor: diagnostics + semantic tokens
+    Editor-->>Author: live preview
+```
