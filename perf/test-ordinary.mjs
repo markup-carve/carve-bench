@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { cells, verdict } from './gate.mjs'
-import { ORDINARY, ordinaryFiles } from './ordinary.mjs'
+import { ORDINARY, ordinaryFiles, readyOrdinaryFiles } from './ordinary.mjs'
 
 const file = (name, set = 'carve') => `ordinary/${set}/repo/${name}.crv`
 const limits = { ratio: 1.1, exponent: 1.2, minMs: 0.5, ordinary: { ratio: 1.1, holds: { php: { 'fmt|ordinary-carve': { limit: 2.2, ticket: 'owner/repo#1' } } } } }
@@ -31,6 +32,31 @@ test('a changed copy of a pinned file is refused', () => {
   fs.writeFileSync(path.join(root, 'carve/repo/a.crv'), 'changed')
   fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify({ files: [{ set: 'carve', repository: 'owner/repo', path: 'a.crv', sha256: '0'.repeat(64) }] }))
   assert.throws(() => ordinaryFiles(root), /differs from its pinned hash/)
+})
+
+test('a run selects whole sets and refuses a stale or missing generated copy', () => {
+  const corpus = fs.mkdtempSync(path.join(os.tmpdir(), 'carve-bench-corpus-'))
+  assert.throws(() => readyOrdinaryFiles(corpus), /missing or stale/)
+  for (const { name, bytes } of ordinaryFiles()) {
+    fs.mkdirSync(path.dirname(path.join(corpus, name)), { recursive: true })
+    fs.writeFileSync(path.join(corpus, name), bytes)
+  }
+  assert.equal(readyOrdinaryFiles(corpus).length, 76)
+  assert.equal(readyOrdinaryFiles(corpus, 'ordinary-carve').length, 12)
+  assert.equal(readyOrdinaryFiles(corpus, 'prose').length, 0)
+  fs.appendFileSync(path.join(corpus, ordinaryFiles()[0].name), 'x')
+  assert.throws(() => readyOrdinaryFiles(corpus), /missing or stale/)
+})
+
+test('the reports show a crash as a failure and the notes before the first details block', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'carve-bench-report-'))
+  const r = { ...run('js', 'fmt', { a: [1000, 1000], b: ['panic', 1000], c: ['refused', 1000] }), started: 'now', rounds: 3, load: [[0, 0, 0]], host: { cpus: 1, model: 'test' } }
+  r.setup = { head: { js: { commit: 'a'.repeat(40) } }, baseline: { label: 'x', js: 'x', php: 'x', rs: 'x' } }
+  fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(r))
+  const compared = spawnSync(process.execPath, [path.join(import.meta.dirname, 'compare.mjs'), path.join(dir, 'run.json')], { encoding: 'utf8' })
+  assert.equal(compared.status, 1)
+  assert.match(compared.stdout.split('<details>')[0], /c\.crv: left out of the sum/)
+  assert.match(compared.stdout, /\| error \| js \| fmt \| ordinary\/carve\/repo\/b\.crv \|/)
 })
 
 test('ordinary files run parse and fmt only, and are selected by set or together', () => {

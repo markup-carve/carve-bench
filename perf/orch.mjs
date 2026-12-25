@@ -9,7 +9,7 @@ import readline from 'node:readline'
 import { cells as select, compositeOps, driversFor, limitsForBaseline, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
 import { warmCount } from './warm.mjs'
-import { ordinaryFiles, ordinarySet } from './ordinary.mjs'
+import { ordinarySet, readyOrdinaryFiles } from './ordinary.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
 const opt = (name, d) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : d }
@@ -83,7 +83,7 @@ function start(name) {
 }
 const drivers = {}
 for (const n of Object.keys(ENGINES)) drivers[n] = start(n)
-const files = [...fs.readdirSync(C).filter(f => f.endsWith('.crv')), ...ordinaryFiles().map(f => f.name)].filter(f => f.includes(filter)).sort()
+const files = [...fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)), ...readyOrdinaryFiles(C, filter)].sort()
 const requestedOps = list('ops')
 const measuredOps = compositeOps(requestedOps, config.limits, Object.keys(setup.head))
 const cells = orderForWarmup(select(files, { ops: measuredOps, docs: list('docs') }))

@@ -20,6 +20,16 @@ export function ordinaryFiles(root = ORDINARY) {
   })
 }
 
+// Names of the ordinary files a run measures. `filter` takes a whole set or none, because a limit and a
+// hold describe the full set. The generated copies are compared too: a reused work directory can be stale.
+export function readyOrdinaryFiles(corpus, filter = '') {
+  return ordinaryFiles().filter(f => ordinarySet(f.name).includes(filter)).map(({ name, bytes }) => {
+    const copy = path.join(corpus, name)
+    if (!fs.existsSync(copy) || !fs.readFileSync(copy).equals(bytes)) throw new Error(`${copy} is missing or stale; run setup.mjs again`)
+    return name
+  })
+}
+
 const median = a => [...a].sort((x, y) => x - y)[a.length >> 1]
 
 // One result per engine, op and set. A file counts only when both sides measured it; `skipped` lists the rest.

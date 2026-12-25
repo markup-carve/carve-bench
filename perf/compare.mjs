@@ -47,6 +47,9 @@ if (!pass) {
   }
   L.push('')
 }
+// issue.mjs keeps only the text before the first <details>, so the notes come first.
+for (const n of notes) L.push(`- ${n}`)
+if (notes.length) L.push('')
 if (sums.length) {
   L.push('Ordinary files, one sum per engine, op and set:', '')
   L.push(`| engine | op | set | files | head ${unit} | base ${unit} | ratio | limit | hold |`, '|---|---|---|---:|---:|---:|---:|---:|---|')
@@ -56,8 +59,6 @@ if (sums.length) {
   for (const s of sums) for (const f of s.worst) L.push(`| ${s.engine} | ${s.op} | ${f.file.replace('ordinary/', '')} | ${fmt(f.head)} | ${fmt(f.base)} | ${f.ratio.toFixed(2)}x |`)
   L.push('', '</details>', '')
 }
-for (const n of notes) L.push(`- ${n}`)
-if (notes.length) L.push('')
 L.push(`<details><summary>All cells (median ${unit}, head/base; elapsed ms in run artifact)</summary>`, '')
 L.push('| op | document | js | js base | js x | js limit | php | php base | php x | php limit | rs | rs base | rs x | rs limit |', '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
 for (const r of rows) {
