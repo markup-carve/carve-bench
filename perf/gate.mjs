@@ -1,11 +1,13 @@
 // Shared by the nightly gate (orch.mjs, compare.mjs) and bench-cells (cells.mjs): which cells a run
 // measures and the verdict over them. A subset run must judge its cells exactly as the full run does.
+import { ORDINARY_OPS, ordinaryFailure, ordinarySet, ordinarySums } from './ordinary.mjs'
 export const ENG = ['js', 'php', 'rs']
 // diff: renderDiff of parse(before) against parse(after); the pair is diff/<doc>.crv (gen.mjs).
 export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'include', 'diff']
 
-// Document name of a corpus file: `table-128k.crv` -> `table`, `real-conformance.crv` -> `conformance`.
-export const shape = f => f.replace(/\.crv$/, '').replace(/^real-/, '').replace(/-\d+k$/, '')
+// Document name of a corpus file: `table-128k.crv` -> `table`, `real-conformance.crv` -> `conformance`,
+// `ordinary/carve/...` -> `ordinary-carve`.
+export const shape = f => ordinarySet(f) ?? f.replace(/\.crv$/, '').replace(/^real-/, '').replace(/-\d+k$/, '')
 
 // Stress inputs check the absolute growth limit on each head. A quadratic release would
 // time out in warm-up and could mask an equally steep regression in the growth comparison.
@@ -59,9 +61,9 @@ export function cellRatioLimit(limits, engine, op, baseline, parseBaseline, metr
 export function cells(files, { ops = OPS, docs } = {}) {
   const out = []
   for (const f of [...files].sort()) {
-    if (docs && !docs.some(d => d === shape(f) || d === f.replace(/\.crv$/, '') || d === f)) continue
+    if (docs && !docs.some(d => d === shape(f) || (d === 'ordinary' && ordinarySet(f)) || d === f.replace(/\.crv$/, '') || d === f)) continue
     for (const op of OPS) {
-      if (!ops.includes(op) || (growthOnly(f) && op !== 'parse')) continue
+      if (!ops.includes(op) || (growthOnly(f) && op !== 'parse') || (ordinarySet(f) && !ORDINARY_OPS.includes(op))) continue
       if (op === 'include' ? !f.startsWith('includes-') : f.startsWith('includes-') && op !== 'parse') continue
       if (!docs && DEFAULT_DOCS[op] && !DEFAULT_DOCS[op].includes(shape(f))) continue
       out.push({ op, file: op === 'import' ? 'html/' + f.replace(/\.crv$/, '.html') : op === 'diff' ? 'diff/' + f : f, src: f })
@@ -73,6 +75,7 @@ export function cells(files, { ops = OPS, docs } = {}) {
 // FAIL when a head cell's median is more than limits.ratio x its baseline cell's, when a head cell
 // grows from 32 to 128 KB with an exponent above limits.exponent and above the baseline's own
 // exponent by both trimmed and fastest samples (so one unusual call cannot decide growth),
+// when the sum over a set of ordinary documents is above its own limit (ordinary.mjs),
 // or when a head cell crashes,
 // panics or times out. A head error the baseline does not raise is reported, not gated: engines
 // refuse some input on purpose. 2 KB cells under limits.minMs are reported but do not gate.
@@ -101,7 +104,7 @@ export function verdict(run) {
   const realErr = c => c && c.err && c.err !== 'unsupported' ? c.err : undefined
   const crash = e => /^(panic|timeout|driver died)$/.test(e)
   const doc = f => f.replace(/\.crv$/, '').replace(/^real-/, '')
-  const keys = [...new Set(Object.values(run.cells).filter(c => !run.supplementalOps?.includes(c.op)).map(c => `${c.op}|${c.file}`))]
+  const keys = [...new Set(Object.values(run.cells).filter(c => !run.supplementalOps?.includes(c.op) && !ordinarySet(c.file)).map(c => `${c.op}|${c.file}`))]
   keys.sort((a, b) => { const [oa, fa] = a.split('|'), [ob, fb] = b.split('|'); return OPS.indexOf(oa) - OPS.indexOf(ob) || fa.localeCompare(fb, 'en', { numeric: true }) })
   const failures = [], notes = [], rows = []
   let compared = 0
@@ -131,6 +134,16 @@ export function verdict(run) {
       if (row[e].ratio > limit) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), counter, head: hm, base: bm, value: row[e].ratio, limit })
     }
     rows.push(row)
+  }
+  const sums = ordinarySums(run, run.config.limits)
+  for (const s of sums) {
+    if (s.counters.length > 1) throw new Error(`${s.engine} ${s.op} ${s.doc}: unlike instruction counters (${s.counters.join(', ')})`)
+    for (const { file, err } of s.skipped) {
+      if (err && crash(err)) failures.push({ check: 'error', engine: s.engine, op: s.op, doc: file, counter: s.counters[0], detail: err })
+      else notes.push(`${s.engine} ${s.op} ${file}: left out of the sum (${err ? `head errors: ${err}` : 'no baseline or head count'})`)
+    }
+    const failure = ordinaryFailure(s)
+    if (failure) failures.push(failure)
   }
   const growth = []
   for (const k of keys) {
@@ -163,5 +176,5 @@ export function verdict(run) {
         failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), counter, head: l, base: s, value: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
     }
   }
-  return { pass: failures.length === 0, failures, notes, rows, growth, compared, metric, limits: { ratio: RATIO, exponent: EXP, minMs: MIN } }
+  return { pass: failures.length === 0, failures, notes, rows, sums, growth, compared, metric, limits: { ratio: RATIO, exponent: EXP, minMs: MIN } }
 }

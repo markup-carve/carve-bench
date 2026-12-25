@@ -332,7 +332,7 @@ A full run takes about 20 minutes. Set `CARGO_TARGET_DIR` to reuse a Rust build 
 
 `.github/workflows/perf-nightly.yml` measures carve-js, carve-php and carve-rs
 at an engine ref (default `main`) against the release baselines pinned in
-`perf/config.json` (the published 0.2.2 packages from npm, Packagist, and
+`perf/config.json` (the published 0.2.3 packages from npm, Packagist, and
 crates.io). It runs nightly at 02:30 UTC and by hand
 from Actions > perf-nightly > Run workflow, which is how a release cut uses it.
 
@@ -353,10 +353,19 @@ the run and job summary as information only. Ops: `parse`, `render`, `ext` (ever
 `fix`, `import` (HTML rendered by the baseline), `include` and `diff`. `diff` is
 `renderDiff` of an earlier version of the document (`diff/<doc>.crv`: lines
 dropped, words changed, paragraphs added) against the document, with both parses
-inside the counted call. All three 0.2.2 baselines support `renderDiff`. Without `--doc` it runs on `prose` and `conformance`
+inside the counted call. All three baselines support `renderDiff`. Without `--doc` it runs on `prose` and `conformance`
 (`DEFAULT_DOCS` in `perf/gate.mjs`). Documents: seven
 generated shapes at 2, 8, 32 and 128 KB (`perf/gen.mjs`, deterministic) plus
 the committed real documents in `perf/corpus/real/`.
+
+Generated shapes miss slowdowns that only show on ordinary writing, so `parse`
+and `fmt` also run on 76 published `.crv` files in `perf/corpus/ordinary/`: 12
+from the carve repository and 64 from other markup-carve repositories. Its
+`manifest.json` names the repository, commit and SHA-256 hash of each file, and
+the corpus generator refuses a copy that differs. Single small files are too
+uneven to gate, so each set is one summed cell per engine and op. The five files
+with the highest ratio are listed for information. `--doc ordinary` selects both
+sets, `--doc ordinary-carve` or `--doc ordinary-published` one of them.
 
 The `incomplete-attributes` family checks parse growth on each engine head at
 32 and 128 KB. Each opening brace can start an assignment that shares the
@@ -365,7 +374,7 @@ tail for every opening brace ([carve#8316](https://github.com/markup-carve/carve
 This family checks the 1.2 exponent limit directly. It skips release calls
 and HTML generation to keep the quadratic work out of setup and sampling.
 
-The nightly splits operations and large document families across thirteen parallel
+The nightly splits operations and large document families across parallel
 runners, then combines their cell data into one verdict. The merge checks that
 every engine ref matches before
 the gate compares the combined run. The run fails when any of these holds:
@@ -375,7 +384,11 @@ the gate compares the combined run. The run fails when any of these holds:
   (`ratioByEngineOperation`) or that engine, op and document
   (`ratioByEngineCell`, a maintainer-accepted exception that records its
   reason). The PHP parse and formatter exceptions apply only against 0.2.0
-  (`overrideBaseline`, see #166 and carve-php#7369). Against 0.2.2 all cells use 1.1x;
+  (`overrideBaseline`, see #166 and carve-php#7369). Against later releases all cells use 1.1x;
+- the sum over a set of ordinary files is more than 1.1x its baseline, or more
+  than the hold in `limits.ordinary.holds`. A hold names the ticket it waits
+  for, and also fails once the sum is at or below 1.1x, so that it is removed
+  together with the fix;
 - a head cell grows from 32 to 128 KB with an exponent above 1.2 and above
   the baseline's own exponent in both trimmed and fastest-call estimates,
   confirmed by another interleaved measurement;

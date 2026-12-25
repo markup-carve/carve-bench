@@ -9,6 +9,7 @@ import readline from 'node:readline'
 import { cells as select, compositeOps, driversFor, limitsForBaseline, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
 import { warmCount } from './warm.mjs'
+import { ordinarySet, readyOrdinaryFiles } from './ordinary.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const argv = process.argv.slice(2)
 const opt = (name, d) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : d }
@@ -82,7 +83,7 @@ function start(name) {
 }
 const drivers = {}
 for (const n of Object.keys(ENGINES)) drivers[n] = start(n)
-const files = fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)).sort()
+const files = [...fs.readdirSync(C).filter(f => f.endsWith('.crv') && f.includes(filter)), ...readyOrdinaryFiles(C, filter)].sort()
 const requestedOps = list('ops')
 const measuredOps = compositeOps(requestedOps, config.limits, Object.keys(setup.head))
 const cells = orderForWarmup(select(files, { ops: measuredOps, docs: list('docs') }))
@@ -123,7 +124,8 @@ for (let r = 0; r < rounds; r++) {
     if (mode === 'callgrind') await Promise.all(order.map(e => sample(e, c)))
     else for (const e of order) await sample(e, c)
     // A base cell already settleFactor x slower than its head cannot decide the ratio; stop sampling it.
-    for (const eng of ['js', 'php', 'rs']) {
+    // An ordinary file adds to a sum over all rounds of both sides, so it keeps its baseline.
+    for (const eng of ordinarySet(c.src) ? [] : ['js', 'php', 'rs']) {
       const h = res.cells[`${c.op}|${c.src}|${eng}-head`], b = res.cells[`${c.op}|${c.src}|${eng}-base`]
       if (h?.instructions.length && b?.instructions.length && Math.min(...b.instructions) > settleFactor * med(h.instructions)) skip.add(`${c.op}|${c.src}|${eng}-base`)
     }

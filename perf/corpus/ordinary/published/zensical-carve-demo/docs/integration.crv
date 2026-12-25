@@ -1,0 +1,69 @@
+---
+title: Integration and AST
+description: Includes, published Python API and AST 3.0 node IDs
+---
+
+= Integration and AST
+
+The `zensical-carve` plugin renders pages through the `carve-lang` Python
+binding. Zensical uses `pygments-carve` to highlight Carve source in code
+blocks. The demo's [requirements file](https://github.com/markup-carve/zensical-carve-demo/blob/main/requirements.txt)
+lists the exact versions used for the build.
+
+== Includes
+
+The next heading and paragraph come from `snippets/intro.crv`. The build enables
+includes with a containment root at this checkout. A missing or escaping path
+would produce a warning instead of reading arbitrary files.
+
+{{ ../snippets/intro.crv }}
+
+== Python tree view
+
+A whole page and a Carve fence use the same published engine. The API returns
+AST contract 3.0. An explicit heading ID lives in the node's `attrs.id` field,
+while a generated heading ID uses `generatedId`.
+
+```python
+import carve
+
+source = "{#intro}\n= Introduction\n\nText.\n"
+tree = carve.parse(source)["tree"]
+heading = tree["children"][0]
+print(tree["astVersion"], heading["type"], heading["attrs"]["id"])
+print(carve.to_html(source))
+```
+
+The first line prints `3.0 heading intro`. The HTML enclosing section carries
+`id="intro"` around its heading, and the rest of the tree has a paragraph child.
+
+== Host configuration
+
+`zensical.toml` sets `emoji = "twemoji"` and pre-renders Graphviz locally.
+`build.sh` reads the installed engine's extension names, then passes them as
+repeatable `--extension` flags. The integration's TOML and command-line API
+accepts extension names as strings; it does not expose an enum configuration
+form. The build omits `carve.tabNormalize` so TSV separators survive, and
+`carve.inlineFootnotesToParentheses` so footnotes stay links.
+
+== Highlighted source
+
+These independent fences go through Zensical's Pygments highlighter. The Carve
+sample includes a long arrow and the literal comparison spelling.
+
+```crv
+= Route
+
+A --> B and A <=> B.
+```
+
+Rendered outside the fence: A --> B and A <=> B.
+
+```php
+<?php
+echo "Carve 0.2";
+```
+
+```javascript
+console.log("Carve 0.2");
+```

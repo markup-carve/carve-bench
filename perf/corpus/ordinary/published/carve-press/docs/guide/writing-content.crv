@@ -1,0 +1,123 @@
+---
+title: Writing Content
+description: Frontmatter, includes, cross-references, and link validation in CarvePress.
+order: 3
+---
+
+# Writing Content
+
+Every page is a `.crv` file with optional YAML frontmatter followed by Carve content.
+
+A `---` on the first line always opens frontmatter, and the build fails when no closing `---` line follows it. Write a thematic break at the top of a page as `***`. Attribute lines on the first lines may stand above a typed opener such as `---yaml`, as in `{#intro}` followed by `---yaml`. CarvePress reads YAML and JSON frontmatter; a block in another format, such as `---toml`, fails the build with a message that names it.
+
+## Frontmatter Reference
+
+|= Key |= Type |= Default |= Effect |
+| `title` | `string` | first H1 or path | Page title and search title. |
+| `description` | `string` | site description | Meta description and social description. |
+| `layout` | `string` | `'doc'` | Selects `doc`, `page`, `home`, `blog`, or a custom layout. |
+| `hero` | object | none | Home layout hero data. |
+| `features` | array | none | Home layout feature cards. |
+| `head` | head tuple array | `[]` | Extra tags for this page. |
+| `image` | `string` | none | Social image URL. |
+| `ogImage` | `string` | none | Alias used when `image` is absent. |
+| `redirectFrom` | `string | string[]` | none | Old routes that redirect to this page. |
+| `outline` | `false | number | [number, number] | 'deep'` | site outline | Per-page outline level. |
+| `aside` | `false` | visible | Hides the outline. |
+| `sidebar` | `false` | visible when matched | Hides the sidebar. |
+| `prev` | `false | { text: string; link: string }` | computed | Footer previous link override. |
+| `next` | `false | { text: string; link: string }` | computed | Footer next link override. |
+| `editLink` | `false` | visible when configured | Hides the edit link. |
+| `lastUpdated` | `false` | visible when configured | Hides the timestamp. |
+| `order` | `number` | title sort | Sort key for generated sidebars. |
+| `draft` | `boolean` | `false` | Draft pages are excluded from public derived outputs. |
+| `date` | `string` | required for blog posts | Blog and feed date. |
+| `tags` | `string[]` | `[]` | Blog tag pages. |
+| `excerpt` | `string` | `summary`, `description`, a `summary` region, then the first paragraph | Blog listing and feed summary. `summary` is read the same way when `excerpt` is missing. |
+| `author` | `string | string[]` | none | Blog post byline. |
+| `virtual` | `boolean` | internal | Marks generated pages. |
+
+## Includes
+
+Standard Carve include directives merge another file before rendering:
+
+```carve "include a snippet"
+{{ ./snippets/install.crv }}
+```
+
+This page includes one real line from a shared snippet:
+
+{{ ../snippets/install.crv @lines:1-1 }}
+
+Use `@lines:2-4` for a physical line range, `#heading-id` for a heading subtree,
+and `@shift:1` or `@shift:auto` to adjust included heading levels. Nested paths
+resolve from the file containing each directive and remain contained to the
+project root.
+
+To include a named part of a file, mark it with region comments and select it
+with `@region:name`. A region the file does not hold fails the build.
+
+```carve "shared.crv"
+%% #region usage
+Run `npx carve-press build`.
+%% #endregion usage
+```
+
+```carve "include one region"
+{{ ./shared.crv@region:usage }}
+```
+
+Build-time lint covers included files as well as the page, and reports a
+finding at the included file's own line. A lint warning fails the build. A
+hint about a non-canonical spelling does not, and a deprecated spelling that
+still renders as written (`deprecated-cell-alignment`) is printed as a warning
+until you run `carve-press fmt`.
+`carve.lint.rules` in the config turns style rules on or off; see
+[Configuration](/guide/configuration).
+
+The former `%% @include:` spelling is no longer expanded. Replace it with the
+standard directive before upgrading.
+
+## Cross-References
+
+Use heading attributes on the line above the heading, then reference them with `</#id>`.
+
+{#cross-reference-target}
+### Cross-Reference Target
+
+This sentence links back to </#cross-reference-target>. Reference links also work: [Cross-Reference Target][].
+
+## Link Validation
+
+CarvePress validates site-internal absolute links such as [Code Blocks](/guide/code-blocks), nav entries, sidebar entries, and frontmatter `prev` or `next` links. Hash fragments are allowed, while missing route paths fail the build.
+
+## Redirects From Old Routes
+
+Use `redirectFrom` on the page that replaced an old URL:
+
+```yaml "frontmatter"
+redirectFrom:
+  - /old-guide/
+  - /install
+```
+
+Each source must start with `/`, must not contain `..` segments, and must not collide with a real page or another redirect source. Draft pages do not emit their `redirectFrom` entries.
+
+## Substitutions
+
+Values that appear across many pages - a supported version, a package name - can live in the config instead of in forty files:
+
+``` ts "carve-press.config.ts"
+substitutions: {
+  enginever: { value: '0.1.0', format: 'code' },
+  minnode: '20',
+}
+```
+
+Write the key wrapped in pipes and the build replaces it: this site is built with carve-js |enginever| and needs Node |minnode| or newer. A `format` of `bold`, `italic`, or `code` wraps the value; the default is plain text.
+
+Substitution runs on the parsed document, not on the source text, so a token inside a fence or an inline code span stays literal - which is how this page can show `|enginever|` while explaining it. An unknown token is left alone and warned about once per build, because a typo should be visible without making every sentence containing a pipe fatal.
+
+::: warning "Not inside table rows"
+A table row uses pipes as cell delimiters, so `|token|` there is parsed as two cell boundaries before substitution ever sees it. Put the value in prose, or write it out in the table.
+:::

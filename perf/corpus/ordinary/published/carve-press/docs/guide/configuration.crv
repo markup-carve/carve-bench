@@ -1,0 +1,134 @@
+---
+title: Configuration
+description: Every CarvePress config key, with type, default, and example.
+order: 2
+---
+
+# Configuration
+
+CarvePress loads `carve-press.config.ts`, `.js`, or `.mjs` from the project root. Use `defineConfig` for TypeScript help.
+
+```ts "carve-press.config.ts"
+import { defineConfig } from '@markup-carve/carve-press'
+
+export default defineConfig({
+  title: 'Docs',
+  srcDir: 'docs',
+})
+```
+
+## Site Keys
+
+|= Key |= Type |= Default |= Example |
+| `title` | `string` | required | `'CarvePress'` |
+| `description` | `string` | `undefined` | `'Carve-native docs'` |
+| `hostname` | `string` | `undefined` | `'https://example.com'` |
+| `base` | `string` | `'/'` | `'/carve-press/'` |
+| `srcDir` | `string` | `'docs'` | `'docs'` |
+| `outDir` | `string` | `'dist'` | `'.site'` |
+| `publicDir` | `string` | `'public'` | `'docs/public'` |
+| `srcExclude` | `string[]` | `[]` | `['drafts/**']` |
+| `cleanUrls` | `boolean` | `true` | `false` |
+| `ignoreDeadLinks` | `boolean` | `false` | `true` |
+| `routeManifest` | `string | false` | `'routes.json'` | `'state/routes.json'` |
+| `head` | `[string, Record<string, string>][]` | `[]` | `[['meta', { name: 'theme-color', content: '#111827' }]]` |
+| `redirects` | `Record<string, string>` | `{}` | `{ '/old/': '/new/' }` |
+| `robots` | `boolean \| { sitemap?: string \| false }` | `true` | `{ sitemap: 'map.xml' }` |
+| `substitutions` | `Record<string, string \| { value, format }>` | `{}` | `{ minnode: '20' }` |
+| `assets` | `{ hash?: boolean }` | `{ hash: true }` | `{ hash: false }` |
+| `rewrites` | `Record<string, string>` | `{}` | `{ 'pkg/a/docs/*': '/a/*' }` |
+| `islands` | `Record<string, string \| { module, hydrate }>` | `{}` | `{ counter: 'islands/counter.js' }` |
+| `layouts` | `Record<string, Layout>` | `{}` | `{ landing: myLayout }` |
+| `locales` | `Record<string, LocaleConfig>` | `{}` | `{ '/de/': { lang: 'de-DE', label: 'Deutsch' } }` |
+| `dev.incremental` | `boolean` | `false` | `true` |
+
+`dev.incremental` is only used by `carve-press dev`. When enabled, the dev server can reuse a page render if that page's source, included files, the images it sizes from `publicDir`, the config fingerprint, theme CSS, and installed engine versions are unchanged.
+
+`carve-press build` keeps the same kind of cache between runs, in `node_modules/.cache/carve-press/render-cache.json`. Only the per-page render is reused: layouts, navigation, sidebars, search, feeds, the sitemap and every validation still run over all pages, so a change on one page that affects another, such as a renamed heading another page links to, is still caught. The whole cache is dropped when the config file, any config value, the source of a configured extension, the theme CSS, the code of CarvePress or the engine, or the installed versions of the grammars or Shiki change.
+
+A render extension from the config can import code from another file, and no fingerprint sees that file. So when `carve.extensions` adds an extension, or a site extension hooks `rendererCreated`, `build` says `build cache off` and renders every page. Whenever a build looks stale, run `carve-press build --no-cache`, which renders every page and neither reads nor writes the cache; deleting the cache file has the same effect for the next build. A cache that cannot be written, for example without a writable `node_modules`, prints a warning and does not fail the build.
+
+## Theme
+
+|= Key |= Type |= Default |= Example |
+| `theme.css` | `string` | built-in theme | `'theme.css'` |
+| `theme.extraCss` | `string[]` | `undefined` | `['docs/public/site.css']` |
+| `themeConfig.nav` | `NavItem[]` | `[]` | `[{ text: 'Guide', link: '/guide/getting-started' }]` |
+| `themeConfig.sidebar` | `Record<string, SidebarConfigGroup[]>` | `{}` | `{ '/guide/': [{ text: 'Guide', items: [] }] }` |
+| `themeConfig.socialLinks` | `SocialLink[]` | `[]` | `[{ icon: 'github', link: 'https://github.com/markup-carve/carve-press' }]` |
+| `themeConfig.logo` | `string | { light: string; dark: string; alt?: string }` | `undefined` | `'/logo.svg'` |
+| `themeConfig.siteTitle` | `string | false` | site title | `false` |
+| `themeConfig.editLink` | `{ pattern: string; text: string }` | `undefined` | `{ pattern: 'https://github.com/org/repo/edit/main/docs/:path', text: 'Edit' }` |
+| `themeConfig.footer` | `{ message: string; copyright: string }` | `undefined` | `{ message: 'Built with CarvePress', copyright: 'MIT' }` |
+| `themeConfig.lastUpdated` | `boolean` | `undefined` | `true` |
+| `themeConfig.socialImage` | `string` | `undefined` | `'/social.png'` |
+| `themeConfig.outline` | `{ level: [number, number] }` | `{ level: [2, 3] }` | `{ level: [2, 4] }` |
+| `themeConfig.labels` | `Partial<ThemeLabels>` | English labels | `{ search: 'Search' }` |
+
+Generated sidebar groups use `generate: '/prefix/'`; hand-written groups use `items`. See [Theme][].
+
+## Carve And Shiki
+
+|= Key |= Type |= Default |= Example |
+| `carve.extensions` | `PressExtension[]` | `[]` | `[glossary()]` |
+| `carve.profile` | `'full' | 'article' | 'comment' | 'minimal'` | `undefined` | `'full'` |
+| `carve.linkPolicy` | `LinkPolicyOptions` | `undefined` | `{ allowExternal: false }` |
+| `carve.preset` | `'minimal' | 'docs' | 'full'` | `'docs'` | `'full'` |
+| `carve.lint.rules` | `Record<string, 'on' | 'off'>` | `{}` | `{ 'table-column-arity': 'on' }` |
+| `carve.lint.platforms` | `LintPlatform[]` | `[]` | `['github']` |
+| `shiki.langs` | `(string | LanguageRegistration)[]` | built-in list plus the Carve grammar and its `csv`/`tsv` grammars | `['tsx']` |
+| `shiki.themes.light` | `string` | `'github-light'` | `'github-light'` |
+| `shiki.themes.dark` | `string` | `'github-dark'` | `'github-dark'` |
+| `shiki.lineNumbers` | `boolean | number` | `false` | `true` |
+
+`carve.lint.rules` turns engine lint rules on or off for the lint pass that `build` and `check` run. Carve 0.2.3 turned eight style rules off by default (`block-opener-overindented`, `fence-closer-indented`, `figure-group-single-panel`, `heading-marker-mixed`, `list-item-block-overindented`, `plus-attach`, `slash-emphasis-across-lines`, `table-column-arity`). A rule set to `on` fails the build whenever it reports, hints included, because the site asked for it. A rule set to `off` no longer reports at all, so turning off a default rule such as `broken-crossref` lets that finding ship. `carve.lint.platforms` runs the rules of a platform: `['github']` turns on `platform-issue-reference` and `platform-mention-token`, which flag text such as `#123` or `@name` that GitHub would turn into a link. A platform rule runs only with its platform, so turning one on without `platforms` is a config error. An unknown rule id, an unknown platform, or a rule value other than `on` or `off` stops the build at config load.
+
+```ts "carve-press.config.ts"
+import { defineConfig } from '@markup-carve/carve-press'
+
+export default defineConfig({
+  title: 'Docs',
+  carve: {
+    lint: {
+      rules: {
+        'block-opener-overindented': 'on',
+        'heading-marker-mixed': 'on',
+      },
+    },
+  },
+})
+```
+
+`carve.linkPolicy` registers the `linkPolicy()` extension. Its `baseHost` defaults to the host of `hostname`, so with `allowExternal: false` a link to the site itself stays and a link to another host is written as its text. See [Upgrading to Carve 0.2](/guide/upgrading).
+
+## Search, Blog, Feed
+
+|= Key |= Type |= Default |= Example |
+| `search` | `false | SearchIndexOptions` | `{ filename: 'search-index.json', exclude: [] }` | `{ exclude: ['/404'] }` |
+| `blog.dir` | `string` | required when `blog` is set | `'blog'` |
+| `blog.route` | `string` | route from `dir` | `'/blog/'` |
+| `blog.title` | `string` | `'Blog'` | `'News'` |
+| `blog.description` | `string` | `''` | `'Project updates'` |
+| `blog.perPage` | `number` | `10` | `20` |
+| `blog.tagsRoute` | `string` | `blog.route + 'tags/'` | `'/blog/tags/'` |
+| `feed` | `false | FeedOptions` | `false` | `{ filename: 'feed.xml' }` |
+| `feed.filename` | `string` | `'feed.xml'` | `'atom.xml'` |
+| `feed.title` | `string` | `''` | `'Docs Blog'` |
+| `feed.description` | `string` | `''` | `'Updates'` |
+| `feed.limit` | `number` | `20` | `10` |
+| `feed.type` | `'rss' | 'atom'` | `'rss'` | `'atom'` |
+| `extensions` | `SiteExtension[]` | built from blog, search, feed, redirects, then user extensions | `[sitemap({ hostname: 'https://example.com' })]` |
+
+## Locale Config
+
+|= Key |= Type |= Default |= Example |
+| `lang` | `string` | required | `'en-US'` |
+| `label` | `string` | required | `'English'` |
+| `title` | `string` | site title | `'CarvePress DE'` |
+| `description` | `string` | site description | `'Lokalisierte Docs'` |
+| `themeConfig.nav` | `NavItem[]` | root nav | `[{ text: 'Start', link: '/de/' }]` |
+| `themeConfig.sidebar` | `Record<string, SidebarConfigGroup[]>` | root sidebar | `{ '/de/': [{ text: 'Guide', items: [] }] }` |
+| `themeConfig.footer` | footer object | root footer | `{ message: '...', copyright: '...' }` |
+| `themeConfig.editLink` | edit-link object | root edit link | `{ pattern: '...', text: 'Bearbeiten' }` |
+| `themeConfig.outline` | `{ level: false | number | [number, number] | 'deep' }` | root outline | `{ level: 'deep' }` |
+| `themeConfig.labels` | `Partial<ThemeLabels>` | root labels | `{ search: 'Suchen' }` |

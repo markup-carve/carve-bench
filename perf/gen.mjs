@@ -1,9 +1,10 @@
 // Corpus generator: node perf/gen.mjs <outDir> <baseline js dist dir>
 // Writes the generated shapes at every configured size, the include parts, the committed real
-// documents, and html/<name>.html for every document (rendered by the pinned baseline, so the
-// import input is the same on every run).
+// documents, the pinned ordinary documents, and html/<name>.html for every other document (rendered
+// by the pinned baseline, so the import input is the same on every run).
 import fs from 'node:fs'
 import path from 'node:path'
+import { ordinaryFiles } from './ordinary.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const [OUT, baseDist] = process.argv.slice(2)
 if (!OUT || !baseDist) throw new Error('usage: gen.mjs <outDir> <baseline js dist dir>')
@@ -52,6 +53,10 @@ for (const kb of config.run.sizes) {
 for (let p = 0; p < maxParts; p++) fs.writeFileSync(path.join(OUT, 'parts', `p${p}.crv`), fill(i => `Part ${p} line ${i} ${w(i + p, 10)} *x*.\n\n`, 1))
 const REAL = path.join(H, 'corpus/real')
 for (const f of fs.readdirSync(REAL).filter(f => f.endsWith('.crv')).sort()) write(`real-${f}`, fs.readFileSync(path.join(REAL, f), 'utf8'))
+for (const { name, bytes } of ordinaryFiles()) {
+  fs.mkdirSync(path.dirname(path.join(OUT, name)), { recursive: true })
+  fs.writeFileSync(path.join(OUT, name), bytes)
+}
 const m = await import(path.join(path.resolve(baseDist), 'index.js'))
 const toHtml = config.baseline.api === '0.1' ? s => m.carveToHtml(s) : s => m.render(s)
 for (const f of docs) fs.writeFileSync(path.join(OUT, 'html', f.replace(/\.crv$/, '.html')), toHtml(fs.readFileSync(path.join(OUT, f), 'utf8')))

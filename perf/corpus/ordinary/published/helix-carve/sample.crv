@@ -1,0 +1,92 @@
+%% This is a line comment.
+
+= Heading level 1
+
+== Heading level 2
+
+=== Heading level 3
+
+==== Heading level 4
+
+===== Heading level 5
+
+====== Heading level 6
+
+A paragraph with *bold*, /italic/, *bold /italic/ mix*, {_underline_}, and
+{~strikethrough~} inline styles, plus `verbatim code` and a $`a^2 + b^2`$ math
+span. Trailing comment here. %% inline trailing comment
+
+The word cat is !`/kaet/` in IPA, and !`a<b>`{.ipa} carries an attribute --
+an inline literal is verbatim inside but renders as prose, not code.
+
+- Dash bullet item
+- Another dash item
+  - Nested dash item
+
+* Star bullet item
+
+1. First ordered item
+2. Second ordered item
+
+- [ ] Unchecked task
+- [x] Checked task
+
+:: term
+: definition of the term
+
+> A block quote line.
+> Second quoted line.
+
+|= Name |={>} Score |
+| Alice | 10 |
+| Bob | 20 |
+
+{.note}
+::: warning
+This is a div with a class and content.
+:::
+
+A [link text](https://example.com) and an autolink <https://carve.example>.
+
+See {{ chapters/intro.crv #intro }} and {{ appendix.crv @level:2 }} - a reserved
+include directive stays literal in the core, and its selector is not a tag.
+
+![image alt](image.png)
+
+```python
+def greet(name):
+    return f"hello {name}"
+```
+
+```js {#greet .example}
+console.log("hello");
+```
+%%%
+A fenced comment block.
+Multiple lines are ignored.
+%%%
+
+::: figure
+![Left panel](left.png)
+^ (a) The left panel
+
+![Right panel](right.png)
+^ (b) The right panel
+:::
+^ Figure #: A bare `::: figure` opener is one composite figure.
+
+== Carve 0.2 shapes
+
+%% #region shapes
+
+A braced highlight {=marked=} and raw output `<kbd>K</kbd>`{=html}.
+
+%% #endregion
+
+== Leaf extension lines
+
+::youtube[dQw4w9WgXcQ]{title="Never gonna give you up" width=640}
+
+:::note
+A div name glued to its fence.
+:::
