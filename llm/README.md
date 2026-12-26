@@ -1,0 +1,72 @@
+# Carve and language models
+
+Three questions about Carve as a format that goes into or comes out of a language model:
+
+1. Do tables survive a conversion from HTML to Carve and back?
+2. How many tokens does a table cost in each format?
+3. Can a model read Carve tables, and write a Carve document?
+
+The tables and questions are [LTEM-STB](https://huggingface.co/datasets/eunbinkim777/ltem-stb) (Kim, Kang and Jung, EMNLP 2026, CC BY 4.0). `fetch.mjs` downloads a pinned revision; the data is not part of this repository. Level L6 is left out because its files hold several tables each.
+
+Measured on 2026-12-27 with carve-js 0.2.3.
+
+## Round trip
+
+1,022 of 1,023 tables come back with the same cells, header cells and spans. The other one, `L4_1815`, has a cell that spans two rows and two columns. Carve has no syntax for that, and the importer reports the loss.
+
+## Tokens
+
+Average per table, for the 593 tables with merged cells:
+
+| Tokenizer | HTML | HTML, no whitespace | Markdown | LTEM | Carve |
+|---|---:|---:|---:|---:|---:|
+| o200k | 390 | 364 | 230 | 205 | 195 |
+| Qwen3 | 418 | 393 | 263 | 235 | 222 |
+| Llama 3.2 | 390 | 364 | 231 | 206 | 194 |
+| Mistral 7B v0.3 | 465 | 425 | 288 | 255 | 246 |
+| DeepSeek V3 | 398 | 372 | 223 | 201 | 194 |
+| Gemma 3 | 294 | 268 | 263 | 235 | 227 |
+
+Markdown cannot merge cells, so its tables repeat the value in every cell the merged one covers. Prose is not measured here; Carve and Markdown spend about the same on it.
+
+## Reading
+
+256 questions about 64 tables with merged cells, four tables per prompt. An answer counts when it matches the reference after case, commas and spaces are removed.
+
+| Model | HTML | Markdown | LTEM | Carve |
+|---|---:|---:|---:|---:|
+| Claude Haiku 5.5 | 217 | 216 | 220 | 217 |
+| Claude Sonnet 5.6 | 223 | 221 | 223 | 226 |
+
+The formats are within a few answers of each other. With 256 questions that is noise, so this shows no advantage for any of them.
+
+## Writing
+
+Each prompt asks for a document with twelve constructs, among them a table with a column span and a row span, captions, a footnote and a cross-reference. A document is complete when the rendered HTML has all twelve. The same prompts run with and without the [syntax card](syntax-card.md) of [carve-skill](https://github.com/markup-carve/carve-skill), about 2,300 tokens.
+
+| Model | Without the card | With the card |
+|---|---:|---:|
+| Claude Haiku 5.5 | 0 of 16 | 14 of 16 |
+| Claude Sonnet 5.6 | 14 of 16 | 16 of 16 |
+
+The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic. No open-weight model has been measured yet.
+
+## Run it
+
+```sh
+cd llm
+npm ci
+node fetch.mjs
+node tables.mjs
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python tokens.py
+```
+
+For a local model, start any server with an OpenAI-compatible API and give it at least 32k tokens of context:
+
+```sh
+node ask.mjs --model NAME --url http://localhost:11434/v1
+node score.mjs
+```
+
+`ask.mjs` sends 96 prompts and keeps the raw answers in `results/answers/`, so an interrupted run continues and a changed scorer needs no new answers. `--claude` uses the Claude Code CLI instead of a server.

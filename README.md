@@ -269,6 +269,11 @@ Byte-identical to the same version's tree-route HTML:
 [fidelity/html-to-markdown](fidelity/html-to-markdown/README.md) compares how much of the HTML Carve and
 eight other converters keep when they turn HTML into Markdown. It measures output, not speed.
 
+## Carve and language models
+
+[`llm/`](llm/README.md) compares Carve, HTML, Markdown and LTEM as formats for language models: tokens per table, reading
+and writing.
+
 ## Charts
 
 ![JavaScript, parse plus HTML](charts/js-html.svg)
