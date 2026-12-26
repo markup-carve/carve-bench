@@ -39,9 +39,10 @@ function askClaude({ system, prompt }) {
 }
 
 const folder = join(import.meta.dirname, 'results/answers')
-const file = join(folder, `${values.model.replace(/[^\w.-]+/g, '_')}.json`)
+const file = join(folder, `${encodeURIComponent(values.model)}.json`)
 mkdirSync(folder, { recursive: true })
 const stored = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { model: values.model, results: {} }
+if (stored.model !== values.model) throw new Error(`${file} holds answers of ${stored.model}`)
 const open = buildJobs().filter(({ id }) => !stored.results[id])
 console.log(`${open.length} prompts to send`)
 await Promise.all(Array.from({ length: Number(values.parallel) }, async () => {

@@ -2,13 +2,13 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { lint, render } from '@markup-carve/carve'
-import { FORMATS, questions, sample } from './jobs.mjs'
+import { FORMATS, buildJobs, questions, sample } from './jobs.mjs'
 
 const here = import.meta.dirname
 const answers = Object.fromEntries(sample.flatMap(questions).map(({ id, answer }) => [id, normalize(answer)]))
 
 function normalize(value) {
-  return String(value).toLowerCase().replaceAll(',', '').replace(/[^0-9a-z.%/-]/g, '').replace(/^\.+|\.+$/g, '')
+  return String(value).toLowerCase().replace(/[,\s]/g, '')
 }
 
 /** What the model said, without a reasoning block or a code fence around the whole answer. */
@@ -16,20 +16,30 @@ export function answerText(text) {
   return text.replace(/^[\s\S]*<\/think>/, '').trim().replace(/^```+\w*\n([\s\S]*)\n```+$/, '$1')
 }
 
+const inside = (html, tag) => [...html.matchAll(new RegExp(`<${tag}[ >][\\s\\S]*?</${tag}>`, 'g'))].map(([match]) => match)
+
+function linksToSection(html) {
+  const sections = new Set([...html.matchAll(/<section[^>]* id="([^"]+)"/g), ...html.matchAll(/<h[1-6][^>]* id="([^"]+)"/g)].map((match) => match[1]))
+  return [...html.matchAll(/<a [^>]*href="#([^"]+)"/g)].some(([, target]) => sections.has(target))
+}
+
 /** One entry per construct the writing prompt asks for, checked on the rendered HTML. */
 export const CONSTRUCTS = {
-  headings: (html) => (html.match(/<h[1-6]/g) ?? []).length >= 3,
+  headings: (html) => (html.match(/<h[1-6][ >]/g) ?? []).length >= 3,
   italic: (html) => html.includes('<em>'),
   bold: (html) => html.includes('<strong>'),
-  callout: (html) => /<aside|class="[^"]*(warning|admonition)/.test(html),
-  headerRow: (html) => /<th[\s>]/.test(html),
-  columnSpan: (html) => /colspan="2"/.test(html),
-  rowSpan: (html) => /rowspan="2"/.test(html),
-  tableCaption: (html) => html.includes('<caption'),
-  figureCaption: (html) => html.includes('<figcaption'),
-  footnote: (html) => html.includes('doc-noteref'),
-  crossReference: (html) => /<p>[\s\S]*?<a href="#(?!fn)[^"]+"/.test(html),
-  taskList: (html) => /type="checkbox"/.test(html) && /checked/.test(html),
+  callout: (html) => /<(aside|div)[^>]* class="[^"]*\bwarning\b/.test(html),
+  headerRow: (html) => inside(html, 'thead').some((head) => /<th[ >]/.test(head)),
+  columnSpan: (html) => /<th[^>]* colspan="2"/.test(html),
+  rowSpan: (html) => /<td[^>]* rowspan="2"/.test(html),
+  tableCaption: (html) => inside(html, 'table').some((table) => table.includes('<caption')),
+  figureCaption: (html) => inside(html, 'figure').some((figure) => figure.includes('<img') && figure.includes('<figcaption')),
+  footnote: (html) => html.includes('role="doc-noteref"') && html.includes('role="doc-endnotes"'),
+  crossReference: linksToSection,
+  taskList: (html) => {
+    const boxes = html.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? []
+    return boxes.some((box) => / checked/.test(box)) && boxes.some((box) => !/ checked/.test(box))
+  },
 }
 
 function scoreReading(results, format) {
@@ -62,9 +72,15 @@ function scoreWriting(results, arm) {
   }
 }
 
+const jobs = buildJobs()
 const report = {}
 for (const file of readdirSync(join(here, 'results/answers')).filter((name) => name.endsWith('.json')).sort()) {
   const { model, results } = JSON.parse(readFileSync(join(here, 'results/answers', file), 'utf8'))
+  const missing = jobs.filter(({ id }) => !results[id]).length
+  if (missing) {
+    console.log(`${model}: skipped, ${missing} of ${jobs.length} prompts have no answer yet`)
+    continue
+  }
   report[model] = {
     reading: Object.fromEntries(Object.keys(FORMATS).map((format) => [format, scoreReading(results, format)])),
     writing: { withoutCard: scoreWriting(results, 'none'), withCard: scoreWriting(results, 'card') },

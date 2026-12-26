@@ -35,8 +35,8 @@ Markdown cannot merge cells, so its tables repeat the value in every cell the me
 
 | Model | HTML | Markdown | LTEM | Carve |
 |---|---:|---:|---:|---:|
-| Claude Haiku 5.5 | 217 | 216 | 220 | 217 |
-| Claude Sonnet 5.6 | 223 | 221 | 223 | 226 |
+| Claude Haiku 5.5 | 216 | 214 | 218 | 215 |
+| Claude Sonnet 5.6 | 222 | 220 | 221 | 225 |
 
 The formats are within a few answers of each other. With 256 questions that is noise, so this shows no advantage for any of them.
 
@@ -47,7 +47,7 @@ Each prompt asks for a document with twelve constructs, among them a table with 
 | Model | Without the card | With the card |
 |---|---:|---:|
 | Claude Haiku 5.5 | 0 of 16 | 14 of 16 |
-| Claude Sonnet 5.6 | 14 of 16 | 16 of 16 |
+| Claude Sonnet 5.6 | 13 of 16 | 16 of 16 |
 
 The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic. No open-weight model has been measured yet.
 
@@ -69,4 +69,4 @@ node ask.mjs --model NAME --url http://localhost:11434/v1
 node score.mjs
 ```
 
-`ask.mjs` sends 96 prompts and keeps the raw answers in `results/answers/`, so an interrupted run continues and a changed scorer needs no new answers. `--claude` uses the Claude Code CLI instead of a server.
+`ask.mjs` sends 96 prompts and keeps the raw answers in `results/answers/`, so an interrupted run continues and a changed scorer needs no new answers. `score.mjs` skips a model until all its answers are there. `--claude` uses the Claude Code CLI instead of a server.
