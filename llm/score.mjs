@@ -18,8 +18,10 @@ export function answerText(text) {
 
 const inside = (html, tag) => [...html.matchAll(new RegExp(`<${tag}[ >][\\s\\S]*?</${tag}>`, 'g'))].map(([match]) => match)
 
+/** Whether a link reaches a heading other than the first one, which is the document title. */
 function linksToSection(html) {
-  const sections = new Set([...html.matchAll(/<section[^>]* id="([^"]+)"/g), ...html.matchAll(/<h[1-6][^>]* id="([^"]+)"/g)].map((match) => match[1]))
+  const headings = [...html.matchAll(/(?:<section[^>]* id="([^"]+)"[^>]*>\s*)?<h[1-6](?:[^>]* id="([^"]+)")?[^>]*>/g)]
+  const sections = new Set(headings.slice(1).flatMap(([, section, heading]) => [section, heading]).filter(Boolean))
   return [...html.matchAll(/<a [^>]*href="#([^"]+)"/g)].some(([, target]) => sections.has(target))
 }
 
@@ -30,14 +32,14 @@ export const CONSTRUCTS = {
   bold: (html) => html.includes('<strong>'),
   callout: (html) => /<(aside|div)[^>]* class="[^"]*\bwarning\b/.test(html),
   headerRow: (html) => inside(html, 'thead').some((head) => /<th[ >]/.test(head)),
-  columnSpan: (html) => /<th[^>]* colspan="2"/.test(html),
-  rowSpan: (html) => /<td[^>]* rowspan="2"/.test(html),
+  columnSpan: (html) => inside(html, 'thead').some((head) => / colspan="2"/.test(head)),
+  rowSpan: (html) => inside(html, 'tbody').some((body) => / rowspan="2"/.test(body)),
   tableCaption: (html) => inside(html, 'table').some((table) => table.includes('<caption')),
   figureCaption: (html) => inside(html, 'figure').some((figure) => figure.includes('<img') && figure.includes('<figcaption')),
   footnote: (html) => html.includes('role="doc-noteref"') && html.includes('role="doc-endnotes"'),
   crossReference: linksToSection,
   taskList: (html) => {
-    const boxes = html.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? []
+    const boxes = (html.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? []).map((box) => box.replace(/"[^"]*"/g, ''))
     return boxes.some((box) => / checked/.test(box)) && boxes.some((box) => !/ checked/.test(box))
   },
 }
