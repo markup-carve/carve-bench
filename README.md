@@ -394,7 +394,9 @@ the gate compares the combined run. The run fails when any of these holds:
   (`ratioByEngineOperation`) or that engine, op and document
   (`ratioByEngineCell`, a maintainer-accepted exception that records its
   reason). The PHP parse and formatter exceptions apply only against 0.2.0
-  (`overrideBaseline`, see #166 and carve-php#7369). Against later releases all cells use 1.1x;
+  (`overrideBaseline`, see #166 and carve-php#7369). A cell exception with its own
+  `baseline` applies only against that release, such as the 13 import cells accepted
+  against 0.2.3. All other cells use 1.1x;
 - the sum over a set of ordinary files is more than 1.1x its baseline, or more
   than the hold in `limits.ordinary.holds`. A hold names the ticket it waits
   for, and also fails once the sum is at or below 1.1x, so that it is removed
