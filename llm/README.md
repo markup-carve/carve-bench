@@ -37,8 +37,11 @@ Markdown cannot merge cells, so its tables repeat the value in every cell the me
 |---|---:|---:|---:|---:|
 | Claude Haiku 5.5 | 216 | 214 | 218 | 215 |
 | Claude Sonnet 5.6 | 222 | 220 | 221 | 225 |
+| qwen4:35b-a3b | 183 | 194 | 186 | 177 |
 
-The formats are within a few answers of each other. With 256 questions that is noise, so this shows no advantage for any of them.
+The formats are within a few answers of each other for the two Claude models, and that is noise.
+
+Qwen has a wider spread, with Carve last and 17 answers behind Markdown. That is not clear evidence either: sixteen questions share one response, and an exact permutation test over the 16 prompts gives p = 0.056 for that gap and more than 0.3 for the gaps to HTML and LTEM. The spread comes from how Qwen phrases its answers, such as `705 units` for `705`. The answers that contain the reference, not as part of a longer number, are 244 with HTML, 243 with Markdown, 244 with LTEM and 245 with Carve. This looser count was added after seeing the answers, and it also accepts a wrong answer that mentions the right value. `score.mjs` prints both.
 
 ## Writing
 
@@ -48,8 +51,13 @@ Each prompt asks for a document with twelve constructs, among them a table with 
 |---|---:|---:|
 | Claude Haiku 5.5 | 0 of 16 | 14 of 16 |
 | Claude Sonnet 5.6 | 13 of 16 | 16 of 16 |
+| qwen4:35b-a3b | 0 of 16 | 11 of 16 |
 
-The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic. No open-weight model has been measured yet.
+The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic.
+
+Qwen is the stock `qwen4:35b-a3b` model from Ollama, on one consumer GPU with 24 GB of memory, at temperature 0 and with at most 16,000 output tokens per answer. Each of its five incomplete documents lacks one construct: the bold phrase in two, and the callout, the column span or the footnote in one each. The 16 prompts with the card took about 13 minutes.
+
+The server ran with 16k tokens of context. Two documents with the card overflowed it before any text appeared, so those two prompts ran again with 32k. The other 94 answers stopped on their own, and none used more than 8,124 tokens including the prompt.
 
 ## Run it
 

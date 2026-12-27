@@ -4,13 +4,10 @@ import { join } from 'node:path'
 import { lint, render } from '@markup-carve/carve'
 import { CONSTRUCTS, answerText, constructsIn } from './constructs.mjs'
 import { FORMATS, buildJobs, questions, sample } from './jobs.mjs'
+import { contains, normalize } from './match.mjs'
 
 const here = import.meta.dirname
 const answers = Object.fromEntries(sample.flatMap(questions).map(({ id, answer }) => [id, normalize(answer)]))
-
-function normalize(value) {
-  return String(value).toLowerCase().replace(/[,\s]/g, '')
-}
 
 function scoreReading(results, format) {
   const ids = Object.keys(results).filter((id) => id.startsWith(`read-${format}-`))
@@ -25,7 +22,8 @@ function scoreReading(results, format) {
     }
   }
   const correct = Object.keys(answers).filter((id) => id in said && normalize(said[id]) === answers[id]).length
-  return { correct, questions: Object.keys(answers).length, prompts: ids.length, unreadable }
+  const containing = Object.keys(answers).filter((id) => id in said && contains(said[id], answers[id])).length
+  return { correct, containing, questions: Object.keys(answers).length, prompts: ids.length, unreadable }
 }
 
 function scoreWriting(results, arm) {
@@ -56,6 +54,6 @@ for (const file of readdirSync(join(here, 'results/answers')).filter((name) => n
 writeFileSync(join(here, 'results/models.json'), `${JSON.stringify(report, null, 2)}\n`)
 for (const [model, { reading, writing }] of Object.entries(report)) {
   console.log(model)
-  for (const [format, { correct, questions: total, unreadable }] of Object.entries(reading)) console.log(`  read ${format}: ${correct}/${total}${unreadable ? `, ${unreadable} unreadable answers` : ''}`)
+  for (const [format, { correct, containing, questions: total, unreadable }] of Object.entries(reading)) console.log(`  read ${format}: ${correct}/${total}, ${containing} containing the reference${unreadable ? `, ${unreadable} unreadable answers` : ''}`)
   for (const [arm, score] of Object.entries(writing)) console.log(`  write ${arm}: ${score.complete}/${score.documents}`, JSON.stringify(score.constructs))
 }
