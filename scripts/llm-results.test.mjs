@@ -23,6 +23,10 @@ test('model figures match the results', () => {
   for (const [model, { reading, writing }] of Object.entries(results('models'))) {
     const name = names[model] ?? model
     has(`| ${name} | ${['html', 'gfm', 'ltem', 'carve'].map((format) => reading[format].correct).join(' | ')} |`)
+    if (model.startsWith('qwen')) {
+      const { html, gfm, ltem, carve } = reading
+      has(`${html.containing} with HTML, ${gfm.containing} with Markdown, ${ltem.containing} with LTEM and ${carve.containing} with Carve`)
+    }
     has(`| ${name} | ${[writing.withoutCard, writing.withCard].map((arm) => `${arm.complete} of ${arm.documents}`).join(' | ')} |`)
   }
 })

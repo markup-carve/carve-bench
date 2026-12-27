@@ -16,6 +16,17 @@ export function answerText(text) {
   return text.replace(/^[\s\S]*<\/think>/, '').trim().replace(/^```+\w*\n([\s\S]*)\n```+$/, '$1')
 }
 
+/** Whether the answer holds the reference, not as part of a longer number: `705 units` holds `705`, `1705` does not. */
+export function contains(said, reference) {
+  const text = normalize(said)
+  for (let at = text.indexOf(reference); at !== -1; at = text.indexOf(reference, at + 1)) {
+    const before = text.slice(0, at)
+    const after = text.slice(at + reference.length)
+    if (!(/^\d/.test(reference) && /\d\.?$/.test(before)) && !(/\d$/.test(reference) && /^\.?\d/.test(after))) return true
+  }
+  return false
+}
+
 const inside = (html, tag) => [...html.matchAll(new RegExp(`<${tag}[ >][\\s\\S]*?</${tag}>`, 'g'))].map(([match]) => match)
 
 /** Whether a link reaches a heading other than the first one, which is the document title. */
@@ -57,7 +68,8 @@ function scoreReading(results, format) {
     }
   }
   const correct = Object.keys(answers).filter((id) => id in said && normalize(said[id]) === answers[id]).length
-  return { correct, questions: Object.keys(answers).length, prompts: ids.length, unreadable }
+  const containing = Object.keys(answers).filter((id) => id in said && contains(said[id], answers[id])).length
+  return { correct, containing, questions: Object.keys(answers).length, prompts: ids.length, unreadable }
 }
 
 function scoreWriting(results, arm) {
@@ -91,6 +103,6 @@ for (const file of readdirSync(join(here, 'results/answers')).filter((name) => n
 writeFileSync(join(here, 'results/models.json'), `${JSON.stringify(report, null, 2)}\n`)
 for (const [model, { reading, writing }] of Object.entries(report)) {
   console.log(model)
-  for (const [format, { correct, questions: total, unreadable }] of Object.entries(reading)) console.log(`  read ${format}: ${correct}/${total}${unreadable ? `, ${unreadable} unreadable answers` : ''}`)
+  for (const [format, { correct, containing, questions: total, unreadable }] of Object.entries(reading)) console.log(`  read ${format}: ${correct}/${total}, ${containing} containing the reference${unreadable ? `, ${unreadable} unreadable answers` : ''}`)
   for (const [arm, score] of Object.entries(writing)) console.log(`  write ${arm}: ${score.complete}/${score.documents}`, JSON.stringify(score.constructs))
 }

@@ -39,9 +39,9 @@ Markdown cannot merge cells, so its tables repeat the value in every cell the me
 | Claude Sonnet 5.6 | 222 | 220 | 221 | 225 |
 | qwen4:35b-a3b | 183 | 194 | 186 | 177 |
 
-For the two Claude models the formats are within a few answers of each other. With 256 questions that is noise.
+The formats are within a few answers of each other for the two Claude models, and that is noise.
 
-Qwen did worst with Carve and best with Markdown. The gap of 17 answers is larger than chance would explain (exact McNemar test, p = 0.002); the gaps to HTML and LTEM are not. Much of it comes from longer answers that contain the reference, such as `705 units` for `705`. If those count as correct, Qwen reaches 241 with HTML, 242 with Markdown, 244 with LTEM and 238 with Carve. That looser rule was added after seeing the answers.
+Qwen has a wider spread, with Carve last and 17 answers behind Markdown. That is not clear evidence either: sixteen questions share one response, and an exact permutation test over the 16 prompts gives p = 0.056 for that gap and more than 0.3 for the gaps to HTML and LTEM. The spread comes from how Qwen phrases its answers, such as `705 units` for `705`. The answers that contain the reference, not as part of a longer number, are 244 with HTML, 243 with Markdown, 244 with LTEM and 245 with Carve. This looser count was added after seeing the answers, and it also accepts a wrong answer that mentions the right value. `score.mjs` prints both.
 
 ## Writing
 
