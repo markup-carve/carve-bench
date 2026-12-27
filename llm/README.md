@@ -27,7 +27,7 @@ Average per table, for the 593 tables with merged cells:
 | DeepSeek V3 | 398 | 372 | 223 | 201 | 194 |
 | Gemma 3 | 294 | 268 | 263 | 235 | 227 |
 
-Markdown cannot merge cells, so its tables repeat the value in every cell the merged one covers. Prose is not measured here; Carve and Markdown spend about the same on it.
+GitHub's Markdown tables cannot merge cells, so they repeat the value in every cell the merged one covers. The HTML keeps its closing tags. Leaving out the optional `</td>`, `</th>` and `</tr>` shrinks the saving from 43% to 17% with Qwen3, from 47% to 19% with Llama 3.2 and from 48% to 21% with DeepSeek V3. With Gemma 3, Carve then needs 3% more tokens than HTML. Prose is not measured here; Carve and Markdown spend about the same on it.
 
 ## Reading
 
@@ -50,26 +50,20 @@ Each prompt asks for a document with twelve constructs, among them a table with 
 
 | Model | Without the card | With the card |
 |---|---:|---:|
-| Claude Haiku 5.5 | 0 of 16 | 14 of 16 |
+| Claude Haiku 5.5 | 0 of 16 | 15 of 16 |
 | Claude Sonnet 5.6 | 13 of 16 | 16 of 16 |
-| gpt-oss:20b | 0 of 16 | 0 of 16 |
-| qwen4:35b-a3b | 0 of 16 | 11 of 16 |
+| gpt-oss:20b | 0 of 16 | 5 of 16 |
+| qwen4:35b-a3b | 0 of 16 | 13 of 16 |
 
-The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic.
+The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic. An earlier version did not say that a generated heading id keeps its capitals. With it, Haiku completed 14 documents, Sonnet 16, gpt-oss none and Qwen 11. Eight of the gpt-oss documents linked a lowercase id such as `</#battery-types>`, which does not resolve. One sentence was added to the card, and all four models ran again. One run per version cannot tell a gain of one or two documents from chance.
 
-gpt-oss completes no document. One of the 16 answers with the card reached the 16,000 output tokens before any text appeared. In the other 15:
+An answer that reaches the limit of 16,000 output tokens before any text appears counts as incomplete.
 
-- 14 have no working cross-reference, and for seven that is the only construct missing. Eight link a lowercase id such as `</#battery-types>`, while Carve keeps the capitals of the heading: `</#Battery-Types>`. The card does not say so.
-- Six get the header row, the column span or the row span wrong.
-- Two lack a heading and one lacks the footnote.
+- **gpt-oss** has three such answers with the card and one without it. Of the other eight incomplete documents with the card, seven have fewer than three headings and one lacks the table caption. Three of the seven also lack a working cross-reference.
+- **Qwen** has one such answer with the card. One of its other two incomplete documents lacks the column span, the other the column span and the header row.
+- **Haiku** misses one table caption.
 
-One answer without the card reached the output limit as well. Both count as incomplete.
-
-gpt-oss is `gpt-oss:20b`, with temperature 0 and the same output limit as Qwen. The 16 prompts with the card took about 12 minutes.
-
-Qwen is the stock `qwen4:35b-a3b` model from Ollama, on one consumer GPU with 24 GB of memory, at temperature 0 and with at most 16,000 output tokens per answer. Each of its five incomplete documents lacks one construct: the bold phrase in two, and the callout, the column span or the footnote in one each. The 16 prompts with the card took about 13 minutes.
-
-The server ran with 16k tokens of context. Two documents with the card overflowed it before any text appeared, so those two prompts ran again with 32k. The other 94 answers stopped on their own, and none used more than 8,124 tokens including the prompt.
+gpt-oss is `gpt-oss:20b` and Qwen is the stock `qwen4:35b-a3b` model from Ollama. Both ran on one consumer GPU with 24 GB of memory, at temperature 0. The 16 prompts with the card took each of them about 17 minutes.
 
 ## Run it
 
