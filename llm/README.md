@@ -59,7 +59,7 @@ The card was tuned on the same eight topics with Haiku, so its Haiku score is op
 
 An answer that reaches the limit of 16,000 output tokens before any text appears counts as incomplete.
 
-- **gpt-oss** has three such answers with the card and one without it. Of the other eight incomplete documents with the card, seven have fewer than three headings and one lacks the table caption. Three of the seven also lack a working cross-reference.
+- **gpt-oss** has three such answers with the card and one without it. Of the other eight incomplete documents with the card, seven have fewer than three headings and one lacks only the table caption. Three of the seven also lack a working cross-reference.
 - **Qwen** has one such answer with the card. One of its other two incomplete documents lacks the column span, the other the column span and the header row.
 - **Haiku** misses one table caption.
 
@@ -83,4 +83,4 @@ node ask.mjs --model NAME --url http://localhost:11434/v1
 node score.mjs
 ```
 
-`ask.mjs` sends 96 prompts and keeps the raw answers in `results/answers/`, so an interrupted run continues and a changed scorer needs no new answers. `score.mjs` skips a model until all its answers are there. `--claude` uses the Claude Code CLI instead of a server.
+`ask.mjs` sends 96 prompts and keeps the raw answers in `results/answers/`, so an interrupted run continues and a changed scorer needs no new answers. It does not notice a changed prompt: after an edit to `syntax-card.md`, delete the `write-card-*` answers from the files there first. `score.mjs` skips a model until all its answers are there. `--claude` uses the Claude Code CLI instead of a server.
