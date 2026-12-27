@@ -356,7 +356,9 @@ collection of its own: the heap left by earlier cells does not change what a
 call costs. Collection work is therefore not part of a JS count; allocation is. Under perf each JS call is counted on its own
 and a round keeps the fewest of its repetitions: natively, a call now and then
 carries a few percent of unrelated work. Elapsed milliseconds stay in
-the run and job summary as information only. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,
+the run and job summary as information only. Ops: `parse`, `render`, `ext` (render with code groups, math blocks,
+Mermaid, details, spoilers, citations, wiki links, image fences and tabs; other standard extensions such as
+color swatches, bare URL links and list tables are not measured), `lint`, `fmt`,
 `fix`, `import` (HTML rendered by the baseline), `include` and `diff`. `diff` is
 `renderDiff` of an earlier version of the document (`diff/<doc>.crv`: lines
 dropped, words changed, paragraphs added) against the document, with both parses
