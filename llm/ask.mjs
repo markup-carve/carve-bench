@@ -13,6 +13,8 @@ const { values } = parseArgs({ options: {
   claude: { type: 'boolean', default: false }, parallel: { type: 'string', default: '1' },
 } })
 if (!values.model) throw new Error('--model is required')
+const parallel = Number(values.parallel)
+if (!Number.isSafeInteger(parallel) || parallel < 1) throw new Error(`--parallel must be a positive integer, got ${values.parallel}`)
 
 async function askServer({ system, prompt }) {
   const response = await fetch(`${values.url.replace(/\/$/, '')}/chat/completions`, {
@@ -45,7 +47,7 @@ const stored = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { mod
 if (stored.model !== values.model) throw new Error(`${file} holds answers of ${stored.model}`)
 const open = buildJobs().filter(({ id }) => !stored.results[id])
 console.log(`${open.length} prompts to send`)
-await Promise.all(Array.from({ length: Number(values.parallel) }, async () => {
+await Promise.all(Array.from({ length: parallel }, async () => {
   for (let job; (job = open.shift()); ) {
     stored.results[job.id] = await (values.claude ? askClaude(job) : askServer(job))
     writeFileSync(file, `${JSON.stringify(stored, null, 1)}\n`)

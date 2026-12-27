@@ -44,7 +44,7 @@ export function collect(root) {
       rows: lane.data.engines.flatMap((engine) => names(lane).flatMap((document) => phases(lane).filter((phase) => measured(engine, phase)).map((phase) => {
         const measured = cell(lane, engine.id, document, phase)
         assert.ok(measured, `Missing cell ${lane.id} ${engine.id} ${document} ${phase}`)
-        return { engine: engine.id, document, phase, medianUs: measured.medianUs, mbps: Number(mbps(measured).toFixed(2)),
+        return { engine: engine.id, document, phase, medianUs: measured.medianUs, mbps: mbps(measured),
           ...(phase === 'default' ? { identicalToTreeRoute: measured.identicalToTreeRoute } : {}) }
       }))),
       ratios: names(lane).flatMap((document) => phases(lane).map((phase) => ({ document, phase, ratio: Number(ratio(lane, document, phase).toFixed(2)) }))),
