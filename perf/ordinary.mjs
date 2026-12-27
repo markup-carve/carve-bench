@@ -58,7 +58,7 @@ export function ordinarySums(run, limits) {
     const normal = limits.ordinary?.ratio ?? limits.ratio
     const hold = limits.ordinary?.holds?.[engine]?.[`${op}|${doc}`]
     return {
-      engine, op, doc, hold, normal, limit: hold?.limit ?? normal,
+      engine, op, doc, hold, normal, broken: cells.some(c => !c.err && !usable(c[metric])), limit: hold?.limit ?? normal,
       counters: [...new Set(cells.map(c => c.counter ?? run.counter).filter(Boolean))],
       files: used.length, skipped: all.filter(f => !used.some(u => u.file === f.file)),
       head: total('head'), base: total('base'), ratio: used.length ? total('head') / total('base') : undefined,
@@ -68,7 +68,8 @@ export function ordinarySums(run, limits) {
 }
 
 // The hold also fails when it is no longer needed, so that it is removed with the fix it waits for.
-export function ordinaryFailure({ engine, op, doc, counters, head, base, ratio, limit, normal, hold }) {
+export function ordinaryFailure({ engine, op, doc, counters, head, base, ratio, limit, normal, hold, broken }) {
+  if (broken) return // the run is incomplete, and the rest of the set does not stand for all of it
   const failure = { engine, op, doc, counter: counters[0], head, base, value: ratio, limit }
   if (ratio === undefined) return { ...failure, check: 'error', detail: 'no file was measured on both sides' }
   if (ratio > limit) return { ...failure, check: 'sum' }

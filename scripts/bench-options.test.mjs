@@ -14,7 +14,7 @@ test('--rounds takes a positive integer only', () => {
 
 // A PHP whose -n run has OPcache or not; the JIT is on only with OPcache loaded and the tracing flags.
 const php = (builtIn) => (args) => {
-  if (args.at(-1).includes('extension_loaded')) return builtIn ? '1' : '0'
+  if (args.at(-1).startsWith('echo (int) extension_loaded')) return builtIn ? '1' : '0'
   const loaded = builtIn || args.includes('zend_extension=opcache')
   return loaded && args.includes('opcache.jit=tracing') ? 'tracing' : 'off'
 }
@@ -27,6 +27,10 @@ test('OPcache is loaded only where PHP does not have it built in', () => {
 
 test('a lane without the requested JIT state stops the run', () => {
   assert.throws(() => phpLanes(() => 'off'), /JIT tracing: PHP reports off/)
+})
+
+test('a missing extension stops the run', () => {
+  assert.throws(() => phpLanes(() => 'no intl'), /PHP reports no intl/)
 })
 
 test('the report refuses a tracing lane that was measured without the JIT', () => {

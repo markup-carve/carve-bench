@@ -108,6 +108,16 @@ test('a file without both counts leaves the sum on both sides and is reported', 
   assert.deepEqual(failures(run('rs', 'fmt', { a: ['refused', 1000] })), [['error', 'rs', 'fmt', 'ordinary-carve']])
 })
 
+test('a set with an unusable sample is not judged on the files that are left', () => {
+  const r = run('php', 'fmt', { a: [1400, 1000], b: [1000, 1000] })
+  r.cells[`fmt|${file('a')}|php-head`].instructions = [1400, 0, 1400]
+  const v = verdict(r)
+  assert.deepEqual(v.failures, [])
+  assert.match(v.incomplete[0], /a sample is zero or missing/)
+  r.cells[`fmt|${file('b')}|php-head`] = { ...r.cells[`fmt|${file('b')}|php-head`], err: 'panic' }
+  assert.deepEqual(failures(r), [['error', 'php', 'fmt', file('b')]])
+})
+
 test('one sum never mixes instruction counters', () => {
   const r = run('js', 'fmt', { a: [1000, 1000], b: [1000, 1000] })
   r.cells[`fmt|${file('b')}|js-head`].counter = 'callgrind'
