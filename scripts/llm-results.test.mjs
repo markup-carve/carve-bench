@@ -37,6 +37,11 @@ test('an answer contains its reference only as a whole number', () => {
   for (const said of ['705 units', '$705', '705.', 'approx. 705 units', '705. 3 items remain']) assert.ok(contains(said, '705'), said)
   for (const said of ['1705', '7051', '705.5', '0.705', '.705', '1,705', '705e3', '2e705']) assert.ok(!contains(said, '705'), said)
   assert.ok(contains('$2,847.5 B', '2847.5'))
+  for (const said of ['-12.8%', '\u221212.8%', 'a return of -12.8']) assert.ok(!contains(said, '12.8'), said)
+  for (const said of ['10-12.8', '12.8-14', 'gain - 12.8%']) assert.ok(contains(said, '12.8'), said)
+  assert.ok(contains('-12.8%', '-12.8'))
+  for (const said of ['1.898 × 10²⁷⁵ kg', '2.898 × 10²⁷']) assert.ok(!contains(said, '1.898×10²⁷'), said)
+  for (const said of ['1 × 10^3', '3 × 10^5', '3 × 10⁵', '3²']) assert.ok(!contains(said, '3'), said)
   assert.ok(contains('1.898 × 10²⁷ kg', '1.898×10²⁷'))
   // U+212B, the angstrom sign, lowercases to the letter å.
   assert.ok(contains('5.998 \u212b', '5.998å'))
