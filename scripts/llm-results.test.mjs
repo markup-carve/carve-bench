@@ -34,6 +34,8 @@ test('model figures match the results', () => {
 })
 
 test('an answer contains its reference only as a whole number', () => {
-  for (const said of ['705 units', '$705', '705.', 'about 705']) assert.ok(contains(said, '705'), said)
-  for (const said of ['1705', '7051', '705.5', '0.705', '.705']) assert.ok(!contains(said, '705'), said)
+  for (const said of ['705 units', '$705', '705.', 'approx. 705 units', '705. 3 items remain']) assert.ok(contains(said, '705'), said)
+  for (const said of ['1705', '7051', '705.5', '0.705', '.705', '1,705', '705e3', '2e705']) assert.ok(!contains(said, '705'), said)
+  assert.ok(contains('$2,847.5 B', '2847.5'))
+  assert.ok(contains('1.898 × 10²⁷ kg', '1.898×10²⁷'))
 })

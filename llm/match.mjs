@@ -2,13 +2,11 @@ export function normalize(value) {
   return String(value).toLowerCase().replace(/[,\s]/g, '')
 }
 
-/** Whether the answer holds the reference, not as part of a longer number: `705 units` holds `705`, `1705` does not. */
+/** Whether the answer holds the reference, not as part of another number: `705 units` holds `705`, `1705` does not. */
 export function contains(said, reference) {
-  const text = normalize(said)
-  for (let at = text.indexOf(reference); at !== -1; at = text.indexOf(reference, at + 1)) {
-    const before = text.slice(0, at)
-    const after = text.slice(at + reference.length)
-    if (!(/^\d/.test(reference) && /[\d.]$/.test(before)) && !(/\d$/.test(reference) && /^\.?\d/.test(after))) return true
-  }
-  return false
+  const between = String.raw`[,\s]*`
+  const body = [...reference].map((char) => char.replace(/[\\^$.*+?()[\]{}|/-]/, String.raw`\$&`)).join(between)
+  const before = /^\d/.test(reference) ? String.raw`(?<!\d${between}|\.|\de[+-]?)` : ''
+  const after = /\d$/.test(reference) ? String.raw`(?!${between}\d|\.\d|e[+-]?\d)` : ''
+  return new RegExp(before + body + after, 'i').test(String(said))
 }
