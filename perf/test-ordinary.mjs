@@ -112,7 +112,7 @@ test('a set with an unusable sample is not judged on the files that are left', (
   const r = run('php', 'fmt', { a: [1400, 1000], b: [1000, 1000] })
   r.cells[`fmt|${file('a')}|php-head`].instructions = [1400, 0, 1400]
   const v = verdict(r)
-  assert.deepEqual(v.failures, [])
+  assert.deepEqual([v.failures, v.gated, v.sums[0].ratio], [[], 0, undefined])
   assert.match(v.incomplete[0], /a sample is zero or missing/)
   r.cells[`fmt|${file('b')}|php-head`] = { ...r.cells[`fmt|${file('b')}|php-head`], err: 'panic' }
   assert.deepEqual(failures(r), [['error', 'php', 'fmt', file('b')]])

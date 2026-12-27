@@ -53,15 +53,16 @@ export function ordinarySums(run, limits) {
     const measured = c => c && !c.err && usable(c[metric]) ? median(c[metric]) : undefined
     const all = [...files].map(([file, { head, base }]) => ({ file, head: measured(head), base: measured(base), err: head?.err }))
     const used = all.filter(f => f.head !== undefined && f.base !== undefined).map(f => ({ ...f, ratio: f.head / f.base }))
-    const total = side => used.reduce((sum, f) => sum + f[side], 0)
     const cells = [...files.values()].flatMap(f => [f.head, f.base]).filter(Boolean)
+    const broken = cells.some(c => !c.err && !usable(c[metric]))
+    const total = side => used.reduce((sum, f) => sum + f[side], 0)
     const normal = limits.ordinary?.ratio ?? limits.ratio
     const hold = limits.ordinary?.holds?.[engine]?.[`${op}|${doc}`]
     return {
-      engine, op, doc, hold, normal, broken: cells.some(c => !c.err && !usable(c[metric])), limit: hold?.limit ?? normal,
+      engine, op, doc, hold, normal, broken, limit: hold?.limit ?? normal,
       counters: [...new Set(cells.map(c => c.counter ?? run.counter).filter(Boolean))],
       files: used.length, skipped: all.filter(f => !used.some(u => u.file === f.file)),
-      head: total('head'), base: total('base'), ratio: used.length ? total('head') / total('base') : undefined,
+      head: total('head'), base: total('base'), ratio: used.length && !broken ? total('head') / total('base') : undefined,
       worst: used.sort((a, b) => b.ratio - a.ratio).slice(0, 5),
     }
   }).sort((a, b) => a.engine.localeCompare(b.engine) || b.op.localeCompare(a.op) || a.doc.localeCompare(b.doc))

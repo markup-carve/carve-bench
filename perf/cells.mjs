@@ -53,7 +53,7 @@ for (const g of v.growth.filter(g => g.engine === engine)) {
 }
 for (const s of v.sums.filter(s => s.engine === engine)) {
   const failure = v.failures.find(x => ['sum', 'hold', 'error'].includes(x.check) && x.engine === engine && x.op === s.op && x.doc === s.doc)
-  line(failure ? 'FAIL' : 'PASS', 'sum   ', s.op.padEnd(7), s.doc.padEnd(22), `head ${f2(s.head)} ${unit}`, `base ${f2(s.base)} ${unit}`, `ratio ${s.ratio?.toFixed(3) ?? '-'}`, `(limit ${s.limit}, ${s.files} files${s.hold ? `, held for ${s.hold.ticket}` : ''})`, ...(failure?.detail ? [failure.detail] : []))
+  line(failure ? 'FAIL' : s.broken ? 'NOTE' : 'PASS', 'sum   ', s.op.padEnd(7), s.doc.padEnd(22), `head ${f2(s.head)} ${unit}`, `base ${f2(s.base)} ${unit}`, `ratio ${s.ratio?.toFixed(3) ?? '-'}`, `(limit ${s.limit}, ${s.files} files${s.hold ? `, held for ${s.hold.ticket}` : ''})`, ...(failure?.detail ? [failure.detail] : []))
   for (const f of s.worst) lines.push(`        ${f.ratio.toFixed(2)}  ${f.file.replace('ordinary/', '')}`)
   for (const f of s.skipped) {
     const crashed = v.failures.some(x => x.check === 'error' && x.engine === engine && x.op === s.op && x.doc === f.file)
