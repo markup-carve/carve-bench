@@ -37,8 +37,11 @@ Markdown cannot merge cells, so its tables repeat the value in every cell the me
 |---|---:|---:|---:|---:|
 | Claude Haiku 5.5 | 216 | 214 | 218 | 215 |
 | Claude Sonnet 5.6 | 222 | 220 | 221 | 225 |
+| qwen4:35b-a3b | 183 | 194 | 186 | 177 |
 
-The formats are within a few answers of each other. With 256 questions that is noise, so this shows no advantage for any of them.
+For the two Claude models the formats are within a few answers of each other. With 256 questions that is noise.
+
+Qwen did worst with Carve and best with Markdown. The gap of 17 answers is larger than chance would explain (exact McNemar test, p = 0.002); the gaps to HTML and LTEM are not. Much of it comes from longer answers that contain the reference, such as `705 units` for `705`. If those count as correct, Qwen reaches 241 with HTML, 242 with Markdown, 244 with LTEM and 238 with Carve. That looser rule was added after seeing the answers.
 
 ## Writing
 
@@ -48,8 +51,11 @@ Each prompt asks for a document with twelve constructs, among them a table with 
 |---|---:|---:|
 | Claude Haiku 5.5 | 0 of 16 | 14 of 16 |
 | Claude Sonnet 5.6 | 13 of 16 | 16 of 16 |
+| qwen4:35b-a3b | 0 of 16 | 10 of 16 |
 
-The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic. No open-weight model has been measured yet.
+The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic.
+
+Qwen is the stock `qwen4:35b-a3b` model from Ollama, on one consumer GPU with 24 GB of memory, at temperature 0 and with at most 16,000 output tokens per answer. Two of its six incomplete documents hit that limit before any text appeared; each of the other four lacks one construct. The prompts with the card took about 16 minutes in total.
 
 ## Run it
 
