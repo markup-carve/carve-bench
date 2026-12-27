@@ -3,6 +3,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { median } from './median.mjs'
 export const ORDINARY_OPS = ['parse', 'fmt']
 export const ORDINARY = path.join(import.meta.dirname, 'corpus/ordinary')
 
@@ -30,7 +31,8 @@ export function readyOrdinaryFiles(corpus, filter = '') {
   })
 }
 
-const median = a => [...a].sort((x, y) => x - y)[a.length >> 1]
+// A counted call always runs instructions, so a zero or missing sample means the counter failed.
+export const usable = samples => samples?.length > 0 && samples.every(n => n > 0)
 
 // One result per engine, op and set. A file counts only when both sides measured it; `skipped` lists the rest.
 export function ordinarySums(run, limits) {
@@ -48,25 +50,27 @@ export function ordinarySums(run, limits) {
   }
   return [...groups].map(([key, files]) => {
     const [engine, op, doc] = key.split('|')
-    const measured = c => c && !c.err && c[metric]?.length ? median(c[metric]) : undefined
+    const measured = c => c && !c.err && usable(c[metric]) ? median(c[metric]) : undefined
     const all = [...files].map(([file, { head, base }]) => ({ file, head: measured(head), base: measured(base), err: head?.err }))
     const used = all.filter(f => f.head !== undefined && f.base !== undefined).map(f => ({ ...f, ratio: f.head / f.base }))
-    const total = side => used.reduce((sum, f) => sum + f[side], 0)
     const cells = [...files.values()].flatMap(f => [f.head, f.base]).filter(Boolean)
+    const broken = cells.some(c => !c.err && !usable(c[metric]))
+    const total = side => used.reduce((sum, f) => sum + f[side], 0)
     const normal = limits.ordinary?.ratio ?? limits.ratio
     const hold = limits.ordinary?.holds?.[engine]?.[`${op}|${doc}`]
     return {
-      engine, op, doc, hold, normal, limit: hold?.limit ?? normal,
+      engine, op, doc, hold, normal, broken, limit: hold?.limit ?? normal,
       counters: [...new Set(cells.map(c => c.counter ?? run.counter).filter(Boolean))],
       files: used.length, skipped: all.filter(f => !used.some(u => u.file === f.file)),
-      head: total('head'), base: total('base'), ratio: used.length ? total('head') / total('base') : undefined,
+      head: total('head'), base: total('base'), ratio: used.length && !broken ? total('head') / total('base') : undefined,
       worst: used.sort((a, b) => b.ratio - a.ratio).slice(0, 5),
     }
   }).sort((a, b) => a.engine.localeCompare(b.engine) || b.op.localeCompare(a.op) || a.doc.localeCompare(b.doc))
 }
 
 // The hold also fails when it is no longer needed, so that it is removed with the fix it waits for.
-export function ordinaryFailure({ engine, op, doc, counters, head, base, ratio, limit, normal, hold }) {
+export function ordinaryFailure({ engine, op, doc, counters, head, base, ratio, limit, normal, hold, broken }) {
+  if (broken) return // the run is incomplete, and the rest of the set does not stand for all of it
   const failure = { engine, op, doc, counter: counters[0], head, base, value: ratio, limit }
   if (ratio === undefined) return { ...failure, check: 'error', detail: 'no file was measured on both sides' }
   if (ratio > limit) return { ...failure, check: 'sum' }

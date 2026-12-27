@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { OPS, cells, shape, verdict } from './gate.mjs'
+import { OPS, cells, outcome, shape, verdict } from './gate.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
 const config = JSON.parse(fs.readFileSync(path.join(H, 'config.json'), 'utf8'))
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'perf-gate-test-'))
@@ -43,6 +43,67 @@ test('a run within the limits passes', () => {
   assert.equal(r.status, 0)
   assert.equal(r.verdict.pass, true)
   assert.match(r.md, /^# Perf gate: PASS on next2/)
+})
+
+// Rewrites a stored run and returns the exit code, the report and the verdict file.
+function compareEdited(name, cells, edit) {
+  const p = runFile(name, cells)
+  const run = JSON.parse(fs.readFileSync(p, 'utf8'))
+  edit(run)
+  fs.writeFileSync(p, JSON.stringify(run))
+  const r = spawnSync('node', [path.join(H, 'compare.mjs'), p, '--md', `${p}.md`, '--json', `${p}.verdict.json`], { encoding: 'utf8' })
+  return { status: r.status, verdict: JSON.parse(fs.readFileSync(`${p}.verdict.json`, 'utf8')), md: fs.readFileSync(`${p}.md`, 'utf8') }
+}
+
+test('an interrupted run is incomplete, and a regression in it still fails', () => {
+  const r = compareEdited('unfinished', ok, run => { delete run.ended })
+  assert.equal(r.status, 2)
+  assert.deepEqual([r.verdict.pass, r.verdict.status, r.verdict.problems], [false, 'INCOMPLETE', ['the run did not finish']])
+  assert.match(r.md, /^# Perf gate: INCOMPLETE on local\n\nIncomplete run[^\n]*\n\n- the run did not finish/)
+  const slow = { ...ok, 'lint|prose-32k.crv|rs-head': 20, 'lint|prose-32k.crv|rs-base': 10 }
+  assert.equal(compareEdited('unfinished-slow', slow, run => { delete run.ended }).status, 1)
+})
+
+test('a run that compared nothing is incomplete', () => {
+  for (const cells of [{}, { 'parse|prose-8k.crv|rs-head': 2 }, { 'parse|prose-2k.crv|rs-head': 0.2, 'parse|prose-2k.crv|rs-base': 0.2 }]) {
+    const r = compareEdited('nothing', cells, () => {})
+    assert.deepEqual([r.status, r.verdict.problems], [2, ['nothing was compared']])
+  }
+})
+
+test('an operation whose baseline errors on every document is incomplete; a single error is only noted', () => {
+  const cells = { ...ok, 'fix|prose-32k.crv|rs-head': 5, 'fix|prose-32k.crv|rs-base': 'unknown option', 'fix|table-32k.crv|rs-head': 5, 'fix|table-32k.crv|rs-base': 'unknown option' }
+  const r = compareEdited('base-errors', cells, () => {})
+  assert.deepEqual([r.status, r.verdict.problems], [2, ['rs fix: no document compared, the baseline errors on 2']])
+  const one = compareEdited('base-error', { ...cells, 'fix|table-32k.crv|rs-base': 5 }, () => {})
+  assert.equal(one.status, 0)
+  assert.deepEqual(one.verdict.notes, ['rs fix prose-32k: not compared, baseline errors (unknown option)'])
+})
+
+test('baseline coverage does not depend on whether the head succeeded', () => {
+  const lost = { ...ok, 'fmt|prose-8k.crv|rs-head': 'refused', 'fmt|prose-8k.crv|rs-base': 'timeout' }
+  assert.deepEqual(compareEdited('base-lost', lost, () => {}).verdict.problems, ['rs fmt: no document compared, the baseline errors on 1'])
+  const seen = { ...lost, 'fmt|table-8k.crv|rs-head': 'refused', 'fmt|table-8k.crv|rs-base': 5 }
+  assert.equal(compareEdited('base-seen', seen, () => {}).status, 0)
+})
+
+test('one zero or missing sample makes the run incomplete, whatever the median says', () => {
+  const at = (key, ns, cells = {}) => {
+    const run = JSON.parse(fs.readFileSync(runFile('zero', { ...ok, 'lint|prose-8k.crv|rs-head': 3, 'lint|prose-8k.crv|rs-base': 3, ...cells }), 'utf8'))
+    run.cells[key].ns = ns
+    return outcome(run, verdict(run))
+  }
+  for (const side of ['head', 'base']) for (const ns of [[0, 6e6], [0, 0, 0], [3e6, null, 3e6], []])
+    assert.deepEqual(at(`lint|prose-8k.crv|rs-${side}`, ns), { status: 'INCOMPLETE', problems: [`rs-${side} lint prose-8k: a sample is zero or missing`] })
+  assert.equal(at('parse|prose-128k.crv|rs-head', [0, 0, 0]).status, 'INCOMPLETE')
+  const file = name => ({ [`fmt|ordinary/carve/r/${name}.crv|rs-head`]: 3, [`fmt|ordinary/carve/r/${name}.crv|rs-base`]: 3 })
+  assert.equal(at('fmt|ordinary/carve/r/a.crv|rs-head', [0, 0, 0], { ...file('a'), ...file('b') }).status, 'INCOMPLETE')
+})
+
+test('a zero sample in a growth remeasurement cannot clear the failure', () => {
+  const run = JSON.parse(fs.readFileSync(runFile('growth-zero', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 80 }), 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': { rounds: 3, ns: { head32: [10e6, 10e6, 10e6], head128: [0, 0, 0] } } }
+  assert.equal(verdict(run).pass, false)
 })
 
 test('a fabricated slow cell fails with exit code 1', () => {

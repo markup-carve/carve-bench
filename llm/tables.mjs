@@ -3,34 +3,38 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { importDocument, render } from '@markup-carve/carve'
+import { micromark } from 'micromark'
+import { gfmStrikethrough, gfmStrikethroughHtml } from 'micromark-extension-gfm-strikethrough'
+import { gfmTable, gfmTableHtml } from 'micromark-extension-gfm-table'
+import { parseFragment } from 'parse5'
 
 const here = import.meta.dirname
-const entities = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'", nbsp: ' ' }
 // Carve renders typographic quotes and dashes, so both sides are compared in ASCII.
 const typography = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '--', '—': '---', '…': '...' }
 
-function plain(html) {
-  return html
-    .replace(/<br\s*\/?>/g, ' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/g, (_, name) => entities[name])
+/** The text of a parsed cell; a line break counts as a space. */
+function plain(cell) {
+  const text = (node) => node.nodeName === '#text' ? node.value : node.nodeName === 'br' ? ' ' : (node.childNodes ?? []).map(text).join('')
+  return text(cell)
     .replace(/[’‘“”–—…]/g, (mark) => typography[mark])
     .replace(/\s+/g, ' ')
     .trim()
 }
 
+const elements = (node, name) => (node.childNodes ?? []).flatMap((child) => (child.nodeName === name ? [child] : elements(child, name)))
+
 /** Rows of `{text, join, header}`; `join` is `<` or `^` for a position another cell covers. */
 export function grid(html) {
   const covered = new Map()
-  return [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(([, body], y) => {
+  return elements(parseFragment(html), 'tr').map((tr, y) => {
     const row = []
     const fill = () => {
       while (covered.has(`${y},${row.length}`)) row.push(covered.get(`${y},${row.length}`))
     }
-    for (const [, tag, attributes, content] of body.matchAll(/<(t[hd])([^>]*)>([\s\S]*?)<\/\1>/g)) {
+    for (const cell of tr.childNodes.filter(({ nodeName }) => nodeName === 'td' || nodeName === 'th')) {
       fill()
-      const span = (name) => Number(new RegExp(`${name}="?(\\d+)`).exec(attributes)?.[1] ?? 1)
-      const [columns, rows, text, header] = [span('colspan'), span('rowspan'), plain(content), tag === 'th']
+      const span = (name) => Math.max(1, parseInt(cell.attrs.find((attribute) => attribute.name === name)?.value, 10) || 1)
+      const [columns, rows, text, header] = [span('colspan'), span('rowspan'), plain(cell), cell.nodeName === 'th']
       for (let dx = 0; dx < columns; dx++) {
         for (let dy = 1; dy < rows; dy++) covered.set(`${y + dy},${row.length}`, { text, join: dx ? '<' : '^', header })
         row.push({ text, join: dx ? '<' : '', header })
@@ -39,6 +43,23 @@ export function grid(html) {
     fill()
     return row
   })
+}
+
+/** Drops the whitespace between table tags. Whitespace inside a cell can separate words, so it stays. */
+export function minify(html) {
+  const outer = 'table|thead|tbody|tfoot|tr|colgroup|col'
+  return html.replace(new RegExp(`(<(?:/(?:${outer}|t[dh]|caption)|${outer})\\b[^>]*>)\\s+(?=<(?:/?(?:${outer})|t[dh]|caption)\\b)`, 'gi'), '$1')
+}
+
+const gfm = { allowDangerousHtml: true, extensions: [gfmTable(), gfmStrikethrough()], htmlExtensions: [gfmTableHtml(), gfmStrikethroughHtml()] }
+
+/** The text as a Markdown table cell, escaped where Markdown would read markup or an entity in it. */
+export function markdownCell(text) {
+  const piped = text.replaceAll('|', '\\|')
+  const [cell] = elements(parseFragment(micromark(`| ${piped} |\n|---|`, gfm)), 'th')
+  // A backslash before the escaped pipe splits the cell, so there may be no header at all.
+  const literal = cell?.childNodes.every(({ nodeName }) => nodeName === '#text') && plain(cell) === text
+  return literal ? piped : text.replace(/[\\`*_[\]<>&|~]/g, '\\$&')
 }
 
 function pipeTable(rows, headRows, cell) {
@@ -58,10 +79,10 @@ export function convert(source) {
     exact: JSON.stringify(grid(render(carve))) === JSON.stringify(rows),
     warnings: diagnostics.map(({ code }) => code),
     html,
-    'html-min': html.replace(/>\s+</g, '><'),
+    'html-min': minify(html),
     carve: carve.trim(),
     ltem: pipeTable(rows, Math.max(1, firstBodyRow), (cell) => (cell.join ? cell.join.repeat(2) : escaped(cell))),
-    markdown: pipeTable(rows, 1, escaped),
+    markdown: pipeTable(rows, 1, ({ text }) => markdownCell(text)),
   }
 }
 

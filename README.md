@@ -307,7 +307,9 @@ The same in all three languages:
 - Rust: release build with the release profile of carve-rs (`lto = "thin"`, `codegen-units = 1`).
 - PHP: CLI with `-n` and only `ctype`, `mbstring`, `intl`, `dom` and `tokenizer` loaded (no pcov, no
   xdebug: the harness refuses to run with either), opcache on for the CLI, measured with
-  `opcache.jit=disable` and with `opcache.jit=tracing`.
+  `opcache.jit=disable` and with `opcache.jit=tracing`. OPcache is loaded as an extension where PHP does not
+  have it built in (before 8.5), and the run stops before it builds when PHP does not report the JIT state a
+  lane asks for.
 - Node: the installed version.
 - The run records versions, the commit of every engine and of this harness, the CPU model and the
   load average at the start and end of the run and of every lane (`results/environment.json` and
@@ -354,7 +356,9 @@ collection of its own: the heap left by earlier cells does not change what a
 call costs. Collection work is therefore not part of a JS count; allocation is. Under perf each JS call is counted on its own
 and a round keeps the fewest of its repetitions: natively, a call now and then
 carries a few percent of unrelated work. Elapsed milliseconds stay in
-the run and job summary as information only. Ops: `parse`, `render`, `ext` (every standard extension), `lint`, `fmt`,
+the run and job summary as information only. Ops: `parse`, `render`, `ext` (render with code groups, math blocks,
+Mermaid, details, spoilers, citations, wiki links, image fences and tabs; other standard extensions such as
+color swatches, bare URL links and list tables are not measured), `lint`, `fmt`,
 `fix`, `import` (HTML rendered by the baseline), `include` and `diff`. `diff` is
 `renderDiff` of an earlier version of the document (`diff/<doc>.crv`: lines
 dropped, words changed, paragraphs added) against the document, with both parses
@@ -370,7 +374,8 @@ from the carve repository and 64 from other markup-carve repositories. Its
 the corpus generator refuses a copy that differs. Single small files are too
 uneven to gate, so each set is one summed cell per engine and op. The five files
 with the highest ratio are listed for information. `--doc ordinary` selects both
-sets, `--doc ordinary-carve` or `--doc ordinary-published` one of them.
+sets, `--doc ordinary-carve` or `--doc ordinary-published` one of them; a single file is
+refused, because its limits describe the whole set.
 
 The `incomplete-attributes` family checks parse growth on each engine head at
 32 and 128 KB. Each opening brace can start an assignment that shares the
@@ -398,6 +403,10 @@ the gate compares the combined run. The run fails when any of these holds:
   the baseline's own exponent in both trimmed and fastest-call estimates,
   confirmed by another interleaved measurement;
 - a head cell crashes, panics or times out.
+
+The verdict is `INCOMPLETE` (exit code 2) instead of `PASS` when the run did not
+finish, when it compared nothing, when a sample is zero or missing, or when the baseline of one
+engine and op errors on every document. An op the baseline does not support is no error.
 
 A head error that is a deliberate refusal (an exception or `Err` from the
 engine, such as a nesting limit) is listed under the verdict but does not
@@ -453,7 +462,7 @@ node perf/cells.mjs --engine carve-rs --path ../carve-rs --command import,fmt --
 `lists`, ...) or a real document (`conformance`); a shape runs at every size,
 so the 32 to 128 KB growth check is included. It prints one line per cell
 (ratio or growth, value, limit, PASS or FAIL) and exits 1 on any FAIL, or 2
-when no selected cell can be gated. An
+when the run is incomplete or no selected cell can be gated. An
 existing `node_modules` or `vendor` in the checkout is kept; carve-js is
 rebuilt unless `--no-build` is given. `--no-setup` skips `setup.mjs` when the
 caller has already run it on the same `--work` directory. The wrapper at `~/work/bin/bench-cells.sh`

@@ -17,9 +17,13 @@ const words = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda m
 const w = (i, n) => Array.from({ length: n }, (_, k) => words[(i * 7 + k * 3) % words.length]).join(' ')
 function fill(unit, kb, head = '') {
   const target = kb * 1024
-  let s = head, i = 0
-  while (Buffer.byteLength(s) < target) s += unit(i++)
-  return s
+  const parts = [head]
+  for (let i = 0, bytes = Buffer.byteLength(head); bytes < target; i++) {
+    const part = unit(i)
+    parts.push(part)
+    bytes += Buffer.byteLength(part)
+  }
+  return parts.join('')
 }
 const shapes = {
   nesting: i => `> - item ${i} ${w(i, 4)}\n>\n>   > ::: note\n>   > para *strong ${i}* and _em_ text\n>   >\n>   > 1. inner ${w(i, 3)}\n>   >\n>   >    - deeper ${BT}code ${i}${BT}\n>   > :::\n\n`,

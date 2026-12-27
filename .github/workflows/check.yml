@@ -35,10 +35,16 @@ jobs:
         run: npm test
       - name: Perf gate verdict tests
         run: node --test perf/test-attribute-growth.mjs perf/test-gate.mjs perf/test-instruction-gate.mjs perf/test-merge.mjs perf/test-ordinary.mjs perf/test-php-driver.mjs perf/test-setup.mjs perf/test-warm.mjs
+      - name: Language model scoring tests
+        working-directory: llm
+        run: |
+          npm ci
+          node --test scoring.test.mjs
       - name: HTML to Markdown scores match the committed outputs
         working-directory: fidelity/html-to-markdown
         run: |
           npm ci
+          node --test structure.test.mjs
           node score.mjs
           git diff --exit-code -- README.md results/scores.json
       - name: Tables and charts match the committed results

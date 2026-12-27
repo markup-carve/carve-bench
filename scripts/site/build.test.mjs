@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
 import { build, collect } from './build.mjs'
-import { loadLanes, summary } from '../report.mjs'
+import { cell, loadLanes, summary } from '../report.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 
@@ -16,7 +16,11 @@ test('evidence carries every committed cell with the MB/s the report prints', ()
     const parseOnly = lanes[index].data.cells.filter((cell) => cell.phase === 'html' && cell.engine.endsWith('-parse-only')).length
     assert.equal(lane.rows.length, lanes[index].data.cells.length - parseOnly)
     assert.ok(!lane.rows.some((row) => row.phase === 'html' && row.engine.endsWith('-parse-only')))
-    for (const row of lane.rows) assert.ok(row.mbps > 0 && Number.isFinite(row.medianUs))
+    for (const row of lane.rows) {
+      assert.ok(row.mbps > 0 && Number.isFinite(row.medianUs))
+      const { bytes, medianUs } = cell(lanes[index], row.engine, row.document, row.phase)
+      assert.equal(row.mbps.toFixed(1), (bytes / medianUs).toFixed(1))
+    }
     assert.ok(lane.ratios.every((item) => item.ratio > 0))
   }
 })

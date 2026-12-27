@@ -99,6 +99,16 @@ test('2 KB instruction regressions gate even when the call is under 0.5 ms', () 
   assert.equal(v.failures[0].doc, 'prose-2k')
 })
 
+test('an even number of rounds averages the two middle ratios', () => {
+  const head = sample('parse', 'prose-8k.crv', 'js', 'head', 100, 1)
+  const base = sample('parse', 'prose-8k.crv', 'js', 'base', 100, 1)
+  head.value.instructions = [100, 115]
+  base.value.instructions = [100, 100]
+  const v = verdict(make(head, base))
+  assert.equal(v.rows[0].js.ratio, 1.075)
+  assert.equal(v.pass, true)
+})
+
 test('paired rounds resist one baseline runtime spike', () => {
   const head = sample('parse', 'prose-8k.crv', 'js', 'head', 3e6, 1)
   const base = sample('parse', 'prose-8k.crv', 'js', 'base', 3e6, 1)

@@ -51,11 +51,13 @@ Each prompt asks for a document with twelve constructs, among them a table with 
 |---|---:|---:|
 | Claude Haiku 5.5 | 0 of 16 | 14 of 16 |
 | Claude Sonnet 5.6 | 13 of 16 | 16 of 16 |
-| qwen4:35b-a3b | 0 of 16 | 10 of 16 |
+| qwen4:35b-a3b | 0 of 16 | 11 of 16 |
 
 The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic.
 
-Qwen is the stock `qwen4:35b-a3b` model from Ollama, on one consumer GPU with 24 GB of memory, at temperature 0 and with at most 16,000 output tokens per answer. Two of its six incomplete documents hit that limit before any text appeared; each of the other four lacks one construct. The prompts with the card took about 16 minutes in total.
+Qwen is the stock `qwen4:35b-a3b` model from Ollama, on one consumer GPU with 24 GB of memory, at temperature 0 and with at most 16,000 output tokens per answer. Each of its five incomplete documents lacks one construct: the bold phrase in two, and the callout, the column span or the footnote in one each. The 16 prompts with the card took about 13 minutes.
+
+The server ran with 16k tokens of context. Two documents with the card overflowed it before any text appeared, so those two prompts ran again with 32k. The other 94 answers stopped on their own, and none used more than 8,124 tokens including the prompt.
 
 ## Run it
 
