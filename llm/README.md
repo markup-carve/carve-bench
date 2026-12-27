@@ -37,9 +37,10 @@ Markdown cannot merge cells, so its tables repeat the value in every cell the me
 |---|---:|---:|---:|---:|
 | Claude Haiku 5.5 | 216 | 214 | 218 | 215 |
 | Claude Sonnet 5.6 | 222 | 220 | 221 | 225 |
+| gpt-oss:20b | 212 | 206 | 211 | 206 |
 | qwen4:35b-a3b | 183 | 194 | 186 | 177 |
 
-The formats are within a few answers of each other for the two Claude models, and that is noise.
+The formats are within a few answers of each other for the two Claude models, and that is noise. For gpt-oss they are six answers apart at most, and the same permutation test as below gives p = 0.32 for HTML against Carve.
 
 Qwen has a wider spread, with Carve last and 17 answers behind Markdown. That is not clear evidence either: sixteen questions share one response, and an exact permutation test over the 16 prompts gives p = 0.056 for that gap and more than 0.3 for the gaps to HTML and LTEM. The spread comes from how Qwen phrases its answers, such as `705 units` for `705`. The answers that contain the reference, not as part of a longer number, are 244 with HTML, 243 with Markdown, 244 with LTEM and 245 with Carve. This looser count was added after seeing the answers, and it also accepts a wrong answer that mentions the right value. `score.mjs` prints both.
 
@@ -51,9 +52,20 @@ Each prompt asks for a document with twelve constructs, among them a table with 
 |---|---:|---:|
 | Claude Haiku 5.5 | 0 of 16 | 14 of 16 |
 | Claude Sonnet 5.6 | 13 of 16 | 16 of 16 |
+| gpt-oss:20b | 0 of 16 | 0 of 16 |
 | qwen4:35b-a3b | 0 of 16 | 11 of 16 |
 
 The card was tuned on the same eight topics with Haiku, so its Haiku score is optimistic.
+
+gpt-oss completes no document. One of the 16 answers with the card reached the 16,000 output tokens before any text appeared. In the other 15:
+
+- 14 have no working cross-reference, and for seven that is the only construct missing. Eight link a lowercase id such as `</#battery-types>`, while Carve keeps the capitals of the heading: `</#Battery-Types>`. The card does not say so.
+- Six get the header row, the column span or the row span wrong.
+- Two lack a heading and one lacks the footnote.
+
+One answer without the card reached the output limit as well. Both count as incomplete.
+
+gpt-oss is `gpt-oss:20b`, with temperature 0 and the same output limit as Qwen. The 16 prompts with the card took about 12 minutes.
 
 Qwen is the stock `qwen4:35b-a3b` model from Ollama, on one consumer GPU with 24 GB of memory, at temperature 0 and with at most 16,000 output tokens per answer. Each of its five incomplete documents lacks one construct: the bold phrase in two, and the callout, the column span or the footnote in one each. The 16 prompts with the card took about 13 minutes.
 
