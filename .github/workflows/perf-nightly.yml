@@ -224,7 +224,7 @@ jobs:
           node perf/compare.mjs $WORK/run.json --ref "$REF" --md $WORK/report.md --json $WORK/verdict.json
           code=$?
           set -e
-          [ "$code" -le 1 ] || exit "$code"
+          if [ "$code" -gt 1 ]; then cat $WORK/report.md >> "$GITHUB_STEP_SUMMARY"; exit "$code"; fi
           echo "pass=$([ "$code" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           cat $WORK/report.md >> "$GITHUB_STEP_SUMMARY"
 

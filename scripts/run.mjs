@@ -6,18 +6,15 @@ import { execFileSync } from 'node:child_process'
 import { cpus, loadavg, release } from 'node:os'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { phpLanes, roundsOption } from './bench-options.mjs'
 import { writeDocuments } from './documents.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
 const quick = process.argv.includes('--quick')
-const roundsArg = process.argv.indexOf('--rounds')
-const ROUNDS = quick ? '2' : roundsArg > 0 ? String(Number(process.argv[roundsArg + 1])) : '15'
+const ROUNDS = quick ? '2' : String(roundsOption(process.argv))
 const SAMPLE_MS = quick ? '20' : '200'
 const OUT = quick ? join(ROOT, 'build/quick') : join(ROOT, 'results')
 const TARGET = process.env.CARGO_TARGET_DIR ?? join(ROOT, 'engines/rs/target')
-const PHP_EXT = ['-n', '-d', 'extension=ctype', '-d', 'extension=mbstring', '-d', 'extension=intl', '-d', 'extension=dom',
-  '-d', 'extension=tokenizer', '-d', 'memory_limit=4G', '-d', 'opcache.enable_cli=1']
-const JIT = { off: ['-d', 'opcache.jit=disable'], tracing: ['-d', 'opcache.jit=tracing', '-d', 'opcache.jit_buffer_size=64M'] }
 
 function run(cmd, args, cwd = ROOT, env = {}) {
   execFileSync(cmd, args, { cwd, stdio: 'inherit', env: { ...process.env, CARGO_TARGET_DIR: TARGET, ...env } })
@@ -77,14 +74,15 @@ function environment() {
   }
 }
 
+const PHP = phpLanes((args) => read('php', args))
 mkdirSync(OUT, { recursive: true })
 build()
 const docs = writeDocuments()
 const env = { ...environment(), quick, startedAt: new Date().toISOString(), loadAtStart: load() }
 lane('js', 'node', (file) => ['--expose-gc', 'engines/js/bench.mjs', '--docs', docs, '--out', file, '--rounds', ROUNDS, '--sample-ms', SAMPLE_MS])
 lane('rust', join(TARGET, 'release/carve-bench-rs'), (file) => [docs, file, ROUNDS, SAMPLE_MS])
-for (const [mode, flags] of Object.entries(JIT)) {
-  lane(`php-jit-${mode}`, 'php', (file) => [...PHP_EXT, ...flags, 'engines/php/bench.php', docs, file, ROUNDS, SAMPLE_MS], true)
+for (const [mode, flags] of Object.entries(PHP)) {
+  lane(`php-jit-${mode}`, 'php', (file) => [...flags, 'engines/php/bench.php', docs, file, ROUNDS, SAMPLE_MS], true)
 }
 env.finishedAt = new Date().toISOString()
 env.loadAtEnd = load()

@@ -8,15 +8,19 @@ const ROOT = join(import.meta.dirname, '..')
 export const LANES = [
   { id: 'js', title: 'JavaScript' },
   { id: 'rust', title: 'Rust' },
-  { id: 'php-jit-off', title: 'PHP, JIT off' },
-  { id: 'php-jit-tracing', title: 'PHP, opcache.jit=tracing' },
+  { id: 'php-jit-off', title: 'PHP, JIT off', jit: 'off' },
+  { id: 'php-jit-tracing', title: 'PHP, opcache.jit=tracing', jit: 'tracing' },
 ]
 export const PHASE_TITLE = { parse: 'parse to tree', html: 'parse plus HTML', default: 'default call' }
 const ELEMENTS = ['p', 'li', 'h1-h6', 'a', 'td/th', 'code']
 
 export function loadLanes(dir) {
   return LANES.filter(({ id }) => existsSync(join(dir, `${id}.json`)))
-    .map((lane) => ({ ...lane, data: JSON.parse(readFileSync(join(dir, `${lane.id}.json`), 'utf8')) }))
+    .map((lane) => {
+      const data = JSON.parse(readFileSync(join(dir, `${lane.id}.json`), 'utf8'))
+      if (data.jit !== undefined && data.jit !== lane.jit) throw new Error(`${lane.id}.json was measured with JIT ${data.jit}`)
+      return { ...lane, data }
+    })
 }
 
 export function cell(lane, engine, document, phase) {

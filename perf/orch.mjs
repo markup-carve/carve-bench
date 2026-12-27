@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import readline from 'node:readline'
 import { cells as select, compositeOps, driversFor, limitsForBaseline, orderForWarmup, verdict } from './gate.mjs'
 import { available, Counter } from './count.mjs'
+import { median } from './median.mjs'
 import { warmCount } from './warm.mjs'
 import { ordinarySet, readyOrdinaryFiles } from './ordinary.mjs'
 const H = path.dirname(new URL(import.meta.url).pathname)
@@ -91,7 +92,6 @@ if (!cells.length) throw new Error('no cells selected')
 const res = { started: new Date().toISOString(), metric: 'instructions', counter: mode, host: { cpus: os.cpus().length, model: os.cpus()[0]?.model, node: process.version }, setup: { head: setup.head, baseline: setup.baseline }, config, rounds, engines: Object.keys(ENGINES), files, load: [os.loadavg()], cells: {}, supplementalOps: measuredOps?.filter(op => !requestedOps?.includes(op)) || [] }
 const skip = new Set()
 const names = Object.keys(ENGINES)
-const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
 // The first JS call after one warm call still settles the heap; the second is steady.
 const failed = (key, c, e, err) => { skip.add(key); res.cells[key] = { op: c.op, file: c.src, engine: e, err, ns: [], instructions: [] } }
 async function warmUp(e, c) {
@@ -127,7 +127,7 @@ for (let r = 0; r < rounds; r++) {
     // An ordinary file adds to a sum over all rounds of both sides, so it keeps its baseline.
     for (const eng of ordinarySet(c.src) ? [] : ['js', 'php', 'rs']) {
       const h = res.cells[`${c.op}|${c.src}|${eng}-head`], b = res.cells[`${c.op}|${c.src}|${eng}-base`]
-      if (h?.instructions.length && b?.instructions.length && Math.min(...b.instructions) > settleFactor * med(h.instructions)) skip.add(`${c.op}|${c.src}|${eng}-base`)
+      if (h?.instructions.length && b?.instructions.length && Math.min(...b.instructions) > settleFactor * median(h.instructions)) skip.add(`${c.op}|${c.src}|${eng}-base`)
     }
     if (ci % 20 === 0) { fs.writeFileSync(out, JSON.stringify(res)); console.error(`r${r} cell ${ci}/${cells.length} ${new Date().toISOString()}`) }
   }

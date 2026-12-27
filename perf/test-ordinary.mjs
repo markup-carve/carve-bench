@@ -67,6 +67,16 @@ test('ordinary files run parse and fmt only, and are selected by set or together
   assert.ok(cells(files, { docs: ['prose'] }).every(c => c.src === 'prose-8k.crv'))
 })
 
+test('a single ordinary file cannot be selected for a limit of the whole set', () => {
+  assert.throws(() => cells([file('a'), file('b')], { docs: ['prose', file('a')] }), /gated as a whole set, use ordinary-carve/)
+})
+
+test('an even number of rounds averages the middle counts of a file', () => {
+  const r = run('js', 'fmt', { a: [1000, 1000] })
+  for (const c of Object.values(r.cells)) c.instructions = [1000, 1200]
+  assert.equal(verdict(r).sums[0].head, 1100)
+})
+
 test('the sum decides, not one slow file, and the slow file is listed', () => {
   const v = verdict(run('js', 'fmt', { small: [300, 100], large: [10000, 10000] }))
   assert.equal(v.pass, true)
@@ -96,6 +106,16 @@ test('a file without both counts leaves the sum on both sides and is reported', 
   assert.match(v.notes[0], /b\.crv: left out of the sum \(head errors: refused\)/)
   assert.deepEqual(failures(run('rs', 'fmt', { a: [1000, 1000], b: ['panic', 5000] })), [['error', 'rs', 'fmt', file('b')]])
   assert.deepEqual(failures(run('rs', 'fmt', { a: ['refused', 1000] })), [['error', 'rs', 'fmt', 'ordinary-carve']])
+})
+
+test('a set with an unusable sample is not judged on the files that are left', () => {
+  const r = run('php', 'fmt', { a: [1400, 1000], b: [1000, 1000] })
+  r.cells[`fmt|${file('a')}|php-head`].instructions = [1400, 0, 1400]
+  const v = verdict(r)
+  assert.deepEqual([v.failures, v.gated, v.sums[0].ratio], [[], 0, undefined])
+  assert.match(v.incomplete[0], /a sample is zero or missing/)
+  r.cells[`fmt|${file('b')}|php-head`] = { ...r.cells[`fmt|${file('b')}|php-head`], err: 'panic' }
+  assert.deepEqual(failures(r), [['error', 'php', 'fmt', file('b')]])
 })
 
 test('one sum never mixes instruction counters', () => {
