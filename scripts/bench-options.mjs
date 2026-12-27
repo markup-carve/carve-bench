@@ -18,7 +18,8 @@ export function phpLanes(php) {
   const base = [...PHP_EXT, ...(builtIn ? [] : ['-d', 'zend_extension=opcache'])]
   return Object.fromEntries(Object.entries(JIT).map(([mode, flags]) => {
     const all = [...base, ...flags]
-    const state = php([...all, '-r', 'echo (opcache_get_status(false)["jit"]["on"] ?? false) ? "tracing" : "off";'])
+    // Startup warnings, such as for an extension that is compiled in, must not mix with the answer.
+    const state = php([...all, '-d', 'display_errors=stderr', '-r', 'echo (opcache_get_status(false)["jit"]["on"] ?? false) ? "tracing" : "off";'])
     if (state !== mode) throw new Error(`PHP lane with JIT ${mode}: PHP reports ${state || 'nothing'}`)
     return [mode, all]
   }))

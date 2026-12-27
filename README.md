@@ -403,7 +403,7 @@ the gate compares the combined run. The run fails when any of these holds:
 - a head cell crashes, panics or times out.
 
 The verdict is `INCOMPLETE` (exit code 2) instead of `PASS` when the run did not
-finish, when it compared nothing, when a count is zero, or when the baseline of one
+finish, when it compared nothing, when a sample is zero or missing, or when the baseline of one
 engine and op errors on every document. An op the baseline does not support is no error.
 
 A head error that is a deliberate refusal (an exception or `Err` from the

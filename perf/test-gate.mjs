@@ -80,9 +80,30 @@ test('an operation whose baseline errors on every document is incomplete; a sing
   assert.deepEqual(one.verdict.notes, ['rs fix prose-32k: not compared, baseline errors (unknown option)'])
 })
 
-test('a zero count is not a measurement', () => {
-  const run = JSON.parse(fs.readFileSync(runFile('zero', { ...ok, 'lint|prose-8k.crv|rs-head': 0, 'lint|prose-8k.crv|rs-base': 3 }), 'utf8'))
-  assert.deepEqual(outcome(run, verdict(run)), { status: 'INCOMPLETE', problems: ['rs lint prose-8k: no usable measurement'] })
+test('baseline coverage does not depend on whether the head succeeded', () => {
+  const lost = { ...ok, 'fmt|prose-8k.crv|rs-head': 'refused', 'fmt|prose-8k.crv|rs-base': 'timeout' }
+  assert.deepEqual(compareEdited('base-lost', lost, () => {}).verdict.problems, ['rs fmt: no document compared, the baseline errors on 1'])
+  const seen = { ...lost, 'fmt|table-8k.crv|rs-head': 'refused', 'fmt|table-8k.crv|rs-base': 5 }
+  assert.equal(compareEdited('base-seen', seen, () => {}).status, 0)
+})
+
+test('one zero or missing sample makes the run incomplete, whatever the median says', () => {
+  const at = (key, ns, cells = {}) => {
+    const run = JSON.parse(fs.readFileSync(runFile('zero', { ...ok, 'lint|prose-8k.crv|rs-head': 3, 'lint|prose-8k.crv|rs-base': 3, ...cells }), 'utf8'))
+    run.cells[key].ns = ns
+    return outcome(run, verdict(run))
+  }
+  for (const side of ['head', 'base']) for (const ns of [[0, 6e6], [0, 0, 0], [3e6, null, 3e6], []])
+    assert.deepEqual(at(`lint|prose-8k.crv|rs-${side}`, ns), { status: 'INCOMPLETE', problems: [`rs-${side} lint prose-8k: a sample is zero or missing`] })
+  assert.equal(at('parse|prose-128k.crv|rs-head', [0, 0, 0]).status, 'INCOMPLETE')
+  const file = name => ({ [`fmt|ordinary/carve/r/${name}.crv|rs-head`]: 3, [`fmt|ordinary/carve/r/${name}.crv|rs-base`]: 3 })
+  assert.equal(at('fmt|ordinary/carve/r/a.crv|rs-head', [0, 0, 0], { ...file('a'), ...file('b') }).status, 'INCOMPLETE')
+})
+
+test('a zero sample in a growth remeasurement cannot clear the failure', () => {
+  const run = JSON.parse(fs.readFileSync(runFile('growth-zero', { ...ok, 'fix|lists-32k.crv|php-head': 10, 'fix|lists-128k.crv|php-head': 80 }), 'utf8'))
+  run.growthRemeasure = { 'fix|lists-32k.crv|php': { rounds: 3, ns: { head32: [10e6, 10e6, 10e6], head128: [0, 0, 0] } } }
+  assert.equal(verdict(run).pass, false)
 })
 
 test('a fabricated slow cell fails with exit code 1', () => {

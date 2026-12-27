@@ -1,7 +1,7 @@
 // Shared by the nightly gate (orch.mjs, compare.mjs) and bench-cells (cells.mjs): which cells a run
 // measures and the verdict over them. A subset run must judge its cells exactly as the full run does.
 import { median } from './median.mjs'
-import { ORDINARY_OPS, ordinaryFailure, ordinarySet, ordinarySums } from './ordinary.mjs'
+import { ORDINARY_OPS, ordinaryFailure, ordinarySet, ordinarySums, usable } from './ordinary.mjs'
 export const ENG = ['js', 'php', 'rs']
 // diff: renderDiff of parse(before) against parse(after); the pair is diff/<doc>.crv (gen.mjs).
 export const OPS = ['parse', 'render', 'ext', 'lint', 'fmt', 'fix', 'import', 'include', 'diff']
@@ -98,10 +98,10 @@ export function verdict(run) {
     if (counters.length > 1) throw new Error(`${label}: unlike instruction counters (${counters.join(', ')})`)
     return counters[0] ?? run.counter
   }
-  const value = c => c && !c.err && c[metric]?.length ? med(c[metric]) : undefined
+  const value = c => c && !c.err && usable(c[metric]) ? med(c[metric]) : undefined
   const wall = c => c && !c.err && c.ns?.length ? med(c.ns) * unit / 1e6 : undefined
-  const measuredGrowth = c => c && !c.err && c[metric]?.length ? growthValue(c[metric]) : undefined
-  const fastest = c => c && !c.err && c[metric]?.length ? Math.min(...c[metric]) / unit : undefined
+  const measuredGrowth = c => c && !c.err && usable(c[metric]) ? growthValue(c[metric]) : undefined
+  const fastest = c => c && !c.err && usable(c[metric]) ? Math.min(...c[metric]) / unit : undefined
   const exponent = (small, large) => small !== undefined && large !== undefined ? Math.log(large / small) / Math.log(4) : undefined
   const aboveLimit = (head, base) => head > EXP && !(base >= head)
   const realErr = c => c && c.err && c.err !== 'unsupported' ? c.err : undefined
@@ -110,7 +110,17 @@ export function verdict(run) {
   const keys = [...new Set(Object.values(run.cells).filter(c => !run.supplementalOps?.includes(c.op) && !ordinarySet(c.file)).map(c => `${c.op}|${c.file}`))]
   keys.sort((a, b) => { const [oa, fa] = a.split('|'), [ob, fb] = b.split('|'); return OPS.indexOf(oa) - OPS.indexOf(ob) || fa.localeCompare(fb, 'en', { numeric: true }) })
   const failures = [], notes = [], rows = [], incomplete = []
-  const pairs = new Map()
+  const baselines = new Map()
+  for (const c of Object.values(run.cells)) {
+    if (run.supplementalOps?.includes(c.op)) continue
+    if (!c.err && !usable(c[metric])) incomplete.push(`${c.engine} ${c.op} ${doc(c.file)}: a sample is zero or missing`)
+    if (!c.engine.endsWith('-base') || ordinarySet(c.file)) continue
+    const name = `${c.engine.slice(0, -5)} ${c.op}`, seen = baselines.get(name) ?? { measured: 0, errors: 0 }
+    baselines.set(name, seen)
+    if (realErr(c)) seen.errors++
+    else if (!c.err) seen.measured++
+  }
+  for (const [name, { measured, errors }] of baselines) if (errors && !measured) incomplete.push(`${name}: no document compared, the baseline errors on ${errors}`)
   let compared = 0, gated = 0
   for (const k of keys) {
     const [op, f] = k.split('|')
@@ -132,16 +142,9 @@ export function verdict(run) {
         else notes.push(`${e} ${op} ${doc(f)}: head errors${realErr(b) ? ', baseline too' : ', baseline does not'} (${he})`)
         continue
       }
-      const pair = pairs.get(`${e} ${op}`) ?? { compared: 0, baseErrors: 0 }
-      pairs.set(`${e} ${op}`, pair)
-      if (hm !== undefined && realErr(b)) {
-        pair.baseErrors++
-        notes.push(`${e} ${op} ${doc(f)}: not compared, baseline errors (${realErr(b)})`)
-      }
+      if (hm !== undefined && realErr(b)) notes.push(`${e} ${op} ${doc(f)}: not compared, baseline errors (${realErr(b)})`)
       if (row[e].ratio === undefined) continue
-      if (!(row[e].ratio > 0)) { incomplete.push(`${e} ${op} ${doc(f)}: no usable measurement`); continue }
       compared++
-      pair.compared++
       if (metric !== 'instructions' && /-2k\.crv$/.test(f) && row[e].headMs !== undefined && row[e].headMs < MIN) { row[e].quiet = true; continue }
       gated++
       if (row[e].ratio > limit) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), counter, head: hm, base: bm, value: row[e].ratio, limit })
@@ -182,15 +185,14 @@ export function verdict(run) {
       const fastRx = exponent(retryFast('head32'), retryFast('head128'))
       const fastRbx = exponent(retryFast('base32'), retryFast('base128'))
       const complete = retry && ['head32', 'head128', ...(bx === undefined ? [] : ['base32', 'base128'])]
-        .every(key => retry[metric]?.[key]?.length >= retry.rounds)
+        .every(key => retry[metric]?.[key]?.length >= retry.rounds && usable(retry[metric][key]))
       const remeasure = retry && { rounds: retry.rounds, head32: rs, head128: rl, exp: rx, fastExp: fastRx, baseExp: rbx, fastBaseExp: fastRbx, err: retry.err, complete }
       growth.push({ engine: e, op, shape: f.replace('-32k.crv', ''), counter, head32: s, head128: l, exp: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
       if (initialFails && (!complete || remeasure.err || aboveLimit(rx, rbx) && aboveLimit(fastRx, fastRbx)))
         failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), counter, head: l, base: s, value: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
     }
   }
-  for (const [name, pair] of pairs) if (pair.baseErrors && !pair.compared) incomplete.push(`${name}: no document compared, the baseline errors on ${pair.baseErrors}`)
-  gated += growth.length + sums.filter(s => s.ratio > 0).length
+  gated += growth.length + sums.filter(s => s.ratio !== undefined).length
   return { pass: failures.length === 0, failures, notes, incomplete, gated, rows, sums, growth, compared, metric, limits: { ratio: RATIO, exponent: EXP, minMs: MIN } }
 }
 

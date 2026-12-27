@@ -31,6 +31,9 @@ export function readyOrdinaryFiles(corpus, filter = '') {
   })
 }
 
+// A counted call always runs instructions, so a zero or missing sample means the counter failed.
+export const usable = samples => samples?.length > 0 && samples.every(n => n > 0)
+
 // One result per engine, op and set. A file counts only when both sides measured it; `skipped` lists the rest.
 export function ordinarySums(run, limits) {
   const metric = run.metric === 'instructions' ? 'instructions' : 'ns'
@@ -47,7 +50,7 @@ export function ordinarySums(run, limits) {
   }
   return [...groups].map(([key, files]) => {
     const [engine, op, doc] = key.split('|')
-    const measured = c => c && !c.err && c[metric]?.length ? median(c[metric]) : undefined
+    const measured = c => c && !c.err && usable(c[metric]) ? median(c[metric]) : undefined
     const all = [...files].map(([file, { head, base }]) => ({ file, head: measured(head), base: measured(base), err: head?.err }))
     const used = all.filter(f => f.head !== undefined && f.base !== undefined).map(f => ({ ...f, ratio: f.head / f.base }))
     const total = side => used.reduce((sum, f) => sum + f[side], 0)
@@ -67,7 +70,7 @@ export function ordinarySums(run, limits) {
 // The hold also fails when it is no longer needed, so that it is removed with the fix it waits for.
 export function ordinaryFailure({ engine, op, doc, counters, head, base, ratio, limit, normal, hold }) {
   const failure = { engine, op, doc, counter: counters[0], head, base, value: ratio, limit }
-  if (!(ratio > 0)) return { ...failure, check: 'error', detail: 'no file was measured on both sides' }
+  if (ratio === undefined) return { ...failure, check: 'error', detail: 'no file was measured on both sides' }
   if (ratio > limit) return { ...failure, check: 'sum' }
   if (hold && ratio <= normal) return { ...failure, check: 'hold', limit: normal, detail: `at or below ${normal}x: remove the hold for ${hold.ticket} from perf/config.json` }
 }
