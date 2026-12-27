@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 
+import { contains } from '../llm/match.mjs'
+
 const folder = join(import.meta.dirname, '../llm')
 const readme = readFileSync(join(folder, 'README.md'), 'utf8')
 const results = (name) => JSON.parse(readFileSync(join(folder, `results/${name}.json`), 'utf8'))
@@ -29,4 +31,9 @@ test('model figures match the results', () => {
     }
     has(`| ${name} | ${[writing.withoutCard, writing.withCard].map((arm) => `${arm.complete} of ${arm.documents}`).join(' | ')} |`)
   }
+})
+
+test('an answer contains its reference only as a whole number', () => {
+  for (const said of ['705 units', '$705', '705.', 'about 705']) assert.ok(contains(said, '705'), said)
+  for (const said of ['1705', '7051', '705.5', '0.705', '.705']) assert.ok(!contains(said, '705'), said)
 })
