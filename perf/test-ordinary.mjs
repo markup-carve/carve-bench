@@ -67,6 +67,16 @@ test('ordinary files run parse and fmt only, and are selected by set or together
   assert.ok(cells(files, { docs: ['prose'] }).every(c => c.src === 'prose-8k.crv'))
 })
 
+test('a single ordinary file cannot be selected for a limit of the whole set', () => {
+  assert.throws(() => cells([file('a'), file('b')], { docs: ['prose', file('a')] }), /gated as a whole set, use ordinary-carve/)
+})
+
+test('an even number of rounds averages the middle counts of a file', () => {
+  const r = run('js', 'fmt', { a: [1000, 1000] })
+  for (const c of Object.values(r.cells)) c.instructions = [1000, 1200]
+  assert.equal(verdict(r).sums[0].head, 1100)
+})
+
 test('the sum decides, not one slow file, and the slow file is listed', () => {
   const v = verdict(run('js', 'fmt', { small: [300, 100], large: [10000, 10000] }))
   assert.equal(v.pass, true)

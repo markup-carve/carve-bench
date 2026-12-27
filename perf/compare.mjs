@@ -1,7 +1,7 @@
 // Verdict for a perf run: node perf/compare.mjs <run.json> [--ref name] [--md out.md] [--json verdict.json]
-// The checks are in gate.mjs. Exit code 1 on FAIL.
+// The checks are in gate.mjs. Exit code 1 on FAIL, 2 when the run is incomplete.
 import fs from 'node:fs'
-import { ENG, verdict } from './gate.mjs'
+import { ENG, outcome, verdict } from './gate.mjs'
 const argv = process.argv.slice(2)
 const opt = name => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined }
 const file = argv[0]
@@ -10,14 +10,18 @@ const run = JSON.parse(fs.readFileSync(file, 'utf8'))
 const { ratio: RATIO, exponent: EXP, minMs: MIN } = run.config.limits
 const doc = f => f.replace(/\.crv$/, '').replace(/^real-/, '')
 const fmt = v => v === undefined ? '-' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)
-const { pass, failures, notes, rows, sums, growth, compared } = verdict(run)
+const result = verdict(run)
+const { failures, notes, rows, sums, growth, compared } = result
+const { status, problems } = outcome(run, result)
+const pass = status === 'PASS'
 const counted = run.metric === 'instructions'
 const measure = counted ? 'user-space instructions per call' : 'milliseconds per call'
 const unit = counted ? 'instructions' : 'ms'
 const S = run.setup, short = c => c.slice(0, 8), ref = opt('ref') || 'local'
 const heads = ENG.filter(e => S.head[e]).map(e => `carve-${e} \`${short(S.head[e].commit)}\``).join(', ')
 const L = []
-L.push(`# Perf gate: ${pass ? 'PASS' : 'FAIL'} on ${ref}`, '')
+L.push(`# Perf gate: ${status} on ${ref}`, '')
+if (problems.length) L.push('Incomplete run, so it cannot pass:', '', ...problems.map(p => `- ${p}`), '')
 L.push(`Head: ${heads}. Baseline ${S.baseline.label}: carve-js ${S.baseline.js}, carve-php ${S.baseline.php}, carve-rs ${S.baseline.rs}.`, '')
 const where = run.shards ? `${run.shards.length} parallel runners; each shard records its own load` : `${run.host.cpus} CPUs (${run.host.model}), load at round ends ${run.load.map(l => l[0].toFixed(1)).join(', ')}`
 L.push(`Run ${run.started} to ${run.ended || '(unfinished)'}, ${run.rounds} rounds, ${where}. Gate metric: ${measure}${counted ? ` (${run.counter})` : ''}.`, '')
@@ -38,7 +42,7 @@ if (remeasured.length) {
   }
   L.push('')
 }
-if (!pass) {
+if (failures.length) {
   L.push(`| check | engine | op | document | head ${unit} | base ${unit} | value | limit | counter |`, '|---|---|---|---|---:|---:|---:|---:|---|')
   for (const x of failures) {
     if (x.check === 'error') L.push(`| error | ${x.engine} | ${x.op} | ${x.doc} | - | - | ${x.detail.replace(/\|/g, '\\|').slice(0, 120)} | - | ${x.counter || '-'} |`)
@@ -84,6 +88,6 @@ L.push('', '</details>', '')
 const md = L.join('\n')
 if (opt('md')) fs.writeFileSync(opt('md'), md)
 else console.log(md)
-if (opt('json')) fs.writeFileSync(opt('json'), JSON.stringify({ pass, ref, failures, notes, compared, heads: S.head, baseline: S.baseline, started: run.started }, null, 2) + '\n')
-console.error(pass ? 'perf gate: PASS' : `perf gate: FAIL (${failures.length})`)
-process.exitCode = pass ? 0 : 1
+if (opt('json')) fs.writeFileSync(opt('json'), JSON.stringify({ pass, status, problems, ref, failures, notes, compared, heads: S.head, baseline: S.baseline, started: run.started }, null, 2) + '\n')
+console.error(`perf gate: ${status}${failures.length ? ` (${failures.length})` : ''}`)
+process.exitCode = { PASS: 0, FAIL: 1, INCOMPLETE: 2 }[status]

@@ -3,6 +3,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { median } from './median.mjs'
 export const ORDINARY_OPS = ['parse', 'fmt']
 export const ORDINARY = path.join(import.meta.dirname, 'corpus/ordinary')
 
@@ -29,8 +30,6 @@ export function readyOrdinaryFiles(corpus, filter = '') {
     return name
   })
 }
-
-const median = a => [...a].sort((x, y) => x - y)[a.length >> 1]
 
 // One result per engine, op and set. A file counts only when both sides measured it; `skipped` lists the rest.
 export function ordinarySums(run, limits) {
@@ -68,7 +67,7 @@ export function ordinarySums(run, limits) {
 // The hold also fails when it is no longer needed, so that it is removed with the fix it waits for.
 export function ordinaryFailure({ engine, op, doc, counters, head, base, ratio, limit, normal, hold }) {
   const failure = { engine, op, doc, counter: counters[0], head, base, value: ratio, limit }
-  if (ratio === undefined) return { ...failure, check: 'error', detail: 'no file was measured on both sides' }
+  if (!(ratio > 0)) return { ...failure, check: 'error', detail: 'no file was measured on both sides' }
   if (ratio > limit) return { ...failure, check: 'sum' }
   if (hold && ratio <= normal) return { ...failure, check: 'hold', limit: normal, detail: `at or below ${normal}x: remove the hold for ${hold.ticket} from perf/config.json` }
 }

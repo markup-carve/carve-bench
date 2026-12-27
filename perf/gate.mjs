@@ -1,5 +1,6 @@
 // Shared by the nightly gate (orch.mjs, compare.mjs) and bench-cells (cells.mjs): which cells a run
 // measures and the verdict over them. A subset run must judge its cells exactly as the full run does.
+import { median } from './median.mjs'
 import { ORDINARY_OPS, ordinaryFailure, ordinarySet, ordinarySums } from './ordinary.mjs'
 export const ENG = ['js', 'php', 'rs']
 // diff: renderDiff of parse(before) against parse(after); the pair is diff/<doc>.crv (gen.mjs).
@@ -59,6 +60,8 @@ export function cellRatioLimit(limits, engine, op, baseline, parseBaseline, metr
 
 // files: corpus .crv names. ops / docs: optional lists; a doc matches by shape or full name.
 export function cells(files, { ops = OPS, docs } = {}) {
+  const single = docs?.find(d => d.startsWith('ordinary/'))
+  if (single) throw new Error(`${single}: ordinary files are gated as a whole set, use ${ordinarySet(single) ?? 'ordinary'}`)
   const out = []
   for (const f of [...files].sort()) {
     if (docs && !docs.some(d => d === shape(f) || (d === 'ordinary' && ordinarySet(f)) || d === f.replace(/\.crv$/, '') || d === f)) continue
@@ -83,7 +86,7 @@ export function verdict(run) {
   const { ratio: RATIO, exponent: EXP, minMs: MIN } = run.config.limits
   const metric = run.metric === 'instructions' ? 'instructions' : 'ns'
   const unit = metric === 'instructions' ? 1 : 1e6
-  const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] / unit }
+  const med = a => median(a) / unit
   const growthValue = a => {
     const s = [...a].sort((x, y) => x - y)
     const kept = s.length >= 3 ? s.slice(1, -1) : s
@@ -106,8 +109,9 @@ export function verdict(run) {
   const doc = f => f.replace(/\.crv$/, '').replace(/^real-/, '')
   const keys = [...new Set(Object.values(run.cells).filter(c => !run.supplementalOps?.includes(c.op) && !ordinarySet(c.file)).map(c => `${c.op}|${c.file}`))]
   keys.sort((a, b) => { const [oa, fa] = a.split('|'), [ob, fb] = b.split('|'); return OPS.indexOf(oa) - OPS.indexOf(ob) || fa.localeCompare(fb, 'en', { numeric: true }) })
-  const failures = [], notes = [], rows = []
-  let compared = 0
+  const failures = [], notes = [], rows = [], incomplete = []
+  const pairs = new Map()
+  let compared = 0, gated = 0
   for (const k of keys) {
     const [op, f] = k.split('|')
     const row = { op, file: f }
@@ -128,9 +132,18 @@ export function verdict(run) {
         else notes.push(`${e} ${op} ${doc(f)}: head errors${realErr(b) ? ', baseline too' : ', baseline does not'} (${he})`)
         continue
       }
+      const pair = pairs.get(`${e} ${op}`) ?? { compared: 0, baseErrors: 0 }
+      pairs.set(`${e} ${op}`, pair)
+      if (hm !== undefined && realErr(b)) {
+        pair.baseErrors++
+        notes.push(`${e} ${op} ${doc(f)}: not compared, baseline errors (${realErr(b)})`)
+      }
       if (row[e].ratio === undefined) continue
+      if (!(row[e].ratio > 0)) { incomplete.push(`${e} ${op} ${doc(f)}: no usable measurement`); continue }
       compared++
+      pair.compared++
       if (metric !== 'instructions' && /-2k\.crv$/.test(f) && row[e].headMs !== undefined && row[e].headMs < MIN) { row[e].quiet = true; continue }
+      gated++
       if (row[e].ratio > limit) failures.push({ check: 'ratio', engine: e, op, doc: doc(f), counter, head: hm, base: bm, value: row[e].ratio, limit })
     }
     rows.push(row)
@@ -176,5 +189,18 @@ export function verdict(run) {
         failures.push({ check: 'growth', engine: e, op, doc: f.replace('-32k.crv', '-{32,128}k'), counter, head: l, base: s, value: x, fastExp: fastX, baseExp: bx, fastBaseExp: fastBx, remeasure })
     }
   }
-  return { pass: failures.length === 0, failures, notes, rows, sums, growth, compared, metric, limits: { ratio: RATIO, exponent: EXP, minMs: MIN } }
+  for (const [name, pair] of pairs) if (pair.baseErrors && !pair.compared) incomplete.push(`${name}: no document compared, the baseline errors on ${pair.baseErrors}`)
+  gated += growth.length + sums.filter(s => s.ratio > 0).length
+  return { pass: failures.length === 0, failures, notes, incomplete, gated, rows, sums, growth, compared, metric, limits: { ratio: RATIO, exponent: EXP, minMs: MIN } }
+}
+
+// PASS needs a run that finished and compared something: orch.mjs saves snapshots while it measures,
+// so an interrupted run leaves a readable file without `ended`.
+export function outcome(run, v) {
+  const problems = [
+    ...(run.ended ? [] : ['the run did not finish']),
+    ...(v.gated ? [] : ['nothing was compared']),
+    ...v.incomplete,
+  ]
+  return { status: v.failures.length ? 'FAIL' : problems.length ? 'INCOMPLETE' : 'PASS', problems }
 }
