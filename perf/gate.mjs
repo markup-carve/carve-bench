@@ -31,7 +31,14 @@ export function limitsForBaseline(limits, baseline) {
   for (const [engine, version] of Object.entries(limits.overrideBaseline ?? {})) {
     if (baseline[engine] === version) continue
     delete active.ratioByEngineOperation?.[engine]
-    delete active.ratioByEngineCell?.[engine]
+    for (const [cell, { baseline: own }] of Object.entries(active.ratioByEngineCell?.[engine] ?? {})) {
+      if (own === undefined) delete active.ratioByEngineCell[engine][cell]
+    }
+  }
+  for (const [engine, cells] of Object.entries(active.ratioByEngineCell ?? {})) {
+    for (const [cell, { baseline: own }] of Object.entries(cells)) {
+      if (own !== undefined && own !== baseline[engine]) delete cells[cell]
+    }
   }
   return active
 }
