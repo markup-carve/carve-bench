@@ -33,7 +33,7 @@ export function grid(html) {
     }
     for (const cell of tr.childNodes.filter(({ nodeName }) => nodeName === 'td' || nodeName === 'th')) {
       fill()
-      const span = (name) => parseInt(cell.attrs.find((attribute) => attribute.name === name)?.value, 10) || 1
+      const span = (name) => Math.max(1, parseInt(cell.attrs.find((attribute) => attribute.name === name)?.value, 10) || 1)
       const [columns, rows, text, header] = [span('colspan'), span('rowspan'), plain(cell), cell.nodeName === 'th']
       for (let dx = 0; dx < columns; dx++) {
         for (let dy = 1; dy < rows; dy++) covered.set(`${y + dy},${row.length}`, { text, join: dx ? '<' : '^', header })
@@ -57,7 +57,8 @@ const gfm = { allowDangerousHtml: true, extensions: [gfmTable(), gfmStrikethroug
 export function markdownCell(text) {
   const piped = text.replaceAll('|', '\\|')
   const [cell] = elements(parseFragment(micromark(`| ${piped} |\n|---|`, gfm)), 'th')
-  const literal = cell.childNodes.every(({ nodeName }) => nodeName === '#text') && plain(cell) === text
+  // A backslash before the escaped pipe splits the cell, so there may be no header at all.
+  const literal = cell?.childNodes.every(({ nodeName }) => nodeName === '#text') && plain(cell) === text
   return literal ? piped : text.replace(/[\\`*_[\]<>&|~]/g, '\\$&')
 }
 

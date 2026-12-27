@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { render } from '@markup-carve/carve'
+import { micromark } from 'micromark'
+import { gfmTable, gfmTableHtml } from 'micromark-extension-gfm-table'
 import { CONSTRUCTS, answerText, constructsIn } from './constructs.mjs'
 import { convert, grid, markdownCell, minify } from './tables.mjs'
 
@@ -40,6 +42,23 @@ test('a Markdown cell is escaped only where Markdown would read something else',
   assert.equal(markdownCell('~~no~~'), '\\~\\~no\\~\\~')
   assert.equal(markdownCell('&lt;'), '\\&lt;')
   assert.equal(markdownCell('a\\*b'), 'a\\\\\\*b')
+})
+
+test('an escaped cell renders as its own text', () => {
+  for (const text of ['a\\|b', '<x>', '*ok*', '&lt;', '\\', '`a|b`', '[a](b)']) {
+    const html = micromark(`| ${markdownCell(text)} | z |\n|---|---|`, { extensions: [gfmTable()], htmlExtensions: [gfmTableHtml()] })
+    assert.deepEqual(grid(html)[0].map((cell) => cell.text), [text, 'z'])
+  }
+})
+
+test('an invalid span counts as one cell', () => {
+  for (const span of ['-1', '0', 'x']) assert.equal(grid(table(`<td colspan="${span}">a</td>`))[0].length, 1, span)
+})
+
+test('a data attribute is not a span', () => {
+  const html = (prefix) => `<table><thead><tr><th scope="col" ${prefix}colspan="2">A</th></tr></thead><tbody><tr><td ${prefix}rowspan="2">1</td></tr></tbody></table>`
+  assert.deepEqual(constructsIn(html('')), ['headerRow', 'columnSpan', 'rowSpan'])
+  assert.deepEqual(constructsIn(html('data-')), ['headerRow'])
 })
 
 test('the stored answer has every construct', () => assert.deepEqual(missing(answerText(stored)), []))

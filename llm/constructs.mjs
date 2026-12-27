@@ -16,8 +16,8 @@ function linksToSection(html) {
 /** The prompt asks for one table with all of these. */
 const TABLE = {
   headerRow: (table) => inside(table, 'thead').some((head) => /<th[ >]/.test(head)),
-  columnSpan: (table) => inside(table, 'thead').some((head) => /<th [^>]*colspan="2"/.test(head)),
-  rowSpan: (table) => inside(table, 'tbody').some((body) => /<t[hd] [^>]*rowspan="2"/.test(body)),
+  columnSpan: (table) => inside(table, 'thead').some((head) => /<th(?: [^>]*)? colspan="2"/.test(head)),
+  rowSpan: (table) => inside(table, 'tbody').some((body) => /<t[hd](?: [^>]*)? rowspan="2"/.test(body)),
   tableCaption: (table) => table.includes('<caption'),
 }
 
