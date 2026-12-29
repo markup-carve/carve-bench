@@ -19,7 +19,7 @@ test('a cell exception with its own baseline applies to that cell and release on
   const { limits } = JSON.parse(readFileSync(new URL('../perf/config.json', import.meta.url)))
   const accepted = Object.entries(limits.ratioByEngineCell).flatMap(([engine, cells]) => Object.entries(cells)
     .filter(([, cell]) => cell.baseline).map(([cell, { limit }]) => [engine, ...cell.split('|'), limit]))
-  assert.equal(accepted.length, 13)
+  assert.equal(accepted.length, 9)
   const limit = (version, engine, op, doc) =>
     cellRatioLimit(limitsForBaseline(limits, { js: version, php: version, rs: version }), engine, op, 10, 5, 'instructions', doc)
   for (const [engine, op, doc, value] of accepted) {
