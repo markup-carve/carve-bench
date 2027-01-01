@@ -16,15 +16,15 @@ test('PHP allowances apply only to the release that predates the typed parser an
 })
 
 test('a cell exception with its own baseline applies to that cell and release only', () => {
-  const { limits } = JSON.parse(readFileSync(new URL('../perf/config.json', import.meta.url)))
-  const accepted = Object.entries(limits.ratioByEngineCell).flatMap(([engine, cells]) => Object.entries(cells)
-    .filter(([, cell]) => cell.baseline).map(([cell, { limit }]) => [engine, ...cell.split('|'), limit]))
-  assert.equal(accepted.length, 9)
+  const limits = { ratio: 1.1, ratioByEngineCell: {
+    js: { 'import|table-2k': { limit: 1.15, baseline: '0.2.3' } },
+    rs: { 'import|chat-128k': { limit: 1.11, baseline: '0.2.3' } },
+  } }
   const limit = (version, engine, op, doc) =>
     cellRatioLimit(limitsForBaseline(limits, { js: version, php: version, rs: version }), engine, op, 10, 5, 'instructions', doc)
-  for (const [engine, op, doc, value] of accepted) {
-    assert.equal(limit('0.2.3', engine, op, doc), value)
-    assert.equal(limit('0.2.4', engine, op, doc), 1.1)
+  for (const [engine, doc, value] of [['js', 'table-2k', 1.15], ['rs', 'chat-128k', 1.11]]) {
+    assert.equal(limit('0.2.3', engine, 'import', doc), value)
+    assert.equal(limit('0.2.4', engine, 'import', doc), 1.1)
     assert.equal(limit('0.2.3', engine, 'fmt', doc), 1.1)
   }
   assert.equal(limit('0.2.3', 'js', 'import', 'lists-2k'), 1.1)

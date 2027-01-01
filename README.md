@@ -339,8 +339,8 @@ A full run takes about 20 minutes. Set `CARGO_TARGET_DIR` to reuse a Rust build 
 
 `.github/workflows/perf-nightly.yml` measures carve-js, carve-php and carve-rs
 at an engine ref (default `main`) against the release baselines pinned in
-`perf/config.json` (the published 0.2.3 packages from npm, Packagist, and
-crates.io). It runs nightly at 02:30 UTC and by hand
+`perf/config.json` (the published packages: carve-js 0.2.5 from npm, carve-php
+0.2.4 from Packagist and carve-rs 0.2.5 from crates.io). It runs nightly at 02:30 UTC and by hand
 from Actions > perf-nightly > Run workflow, which is how a release cut uses it.
 
 Each engine and side runs as one long-lived driver process. Warm calls precede
@@ -395,8 +395,7 @@ the gate compares the combined run. The run fails when any of these holds:
   (`ratioByEngineCell`, a maintainer-accepted exception that records its
   reason). The PHP parse and formatter exceptions apply only against 0.2.0
   (`overrideBaseline`, see #166 and carve-php#7369). A cell exception with its own
-  `baseline` applies only against that release, such as the 13 import cells accepted
-  against 0.2.3. All other cells use 1.1x;
+  `baseline` applies only against that release. All other cells use 1.1x;
 - the sum over a set of ordinary files is more than 1.1x its baseline, or more
   than the hold in `limits.ordinary.holds`. A hold names the ticket it waits
   for, and also fails once the sum is at or below 1.1x, so that it is removed
