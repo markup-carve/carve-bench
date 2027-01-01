@@ -15,6 +15,7 @@ test('Rust head and release manifests have independent dependency graphs', () =>
   const base = fs.readFileSync(path.join(work, 'rs-base/Cargo.toml'), 'utf8')
   assert.match(head, /^head = \{ package = "carve-lang", path = /m)
   assert.doesNotMatch(head, /^base = /m)
-  assert.match(base, /^base = \{ package = "carve-lang", version = "=0\.2\.3" \}/m)
+  const { baseline } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'config.json'), 'utf8'))
+  assert.ok(base.includes(`\nbase = { package = "carve-lang", version = "=${baseline.rs.version}" }`))
   assert.doesNotMatch(base, /^head = /m)
 })
